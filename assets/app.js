@@ -118,7 +118,7 @@
   const COLS = ['products', 'tasks', 'items', 'notes', 'releases', 'events', 'revenues', 'expenses', 'settings'];
   const D = { users: [] }; COLS.forEach(c => D[c] = []);
   let current = { section: null, params: [] };
-  const ui = { q: {}, filter: {}, week: 0, note: {} };
+  const ui = { q: {}, filter: {}, week: 0, note: {}, taskView: localStorage.getItem('vx-taskview') || 'list', planMode: localStorage.getItem('vx-planmode') || 'week' };
 
   const STATUS_CLS = { 'publié': 'ok', 'fait': 'ok', 'done': 'ok', 'en dev': 'info', 'en cours': 'info', 'doing': 'info', 'retenu': 'info', 'idée': 'warn', 'nouveau': 'warn', 'en pause': '', 'abandonné': 'err', 'rejeté': 'err', 'haute': 'err', 'basse': '' };
   const tag = (s, label) => '<span class="tag ' + (STATUS_CLS[s] || '') + '">' + esc(label || s) + '</span>';
@@ -179,11 +179,11 @@
   // ======================= IMPORT CSV / EXPORT RÉCAP =======================
   // Format CSV (séparateur ; ou ,) — une ligne par élément, colonne « type » :
   //   projet | tache | idee | retour | bug | note | version | creneau
-  const CSV_COLS = ['type', 'titre', 'statut', 'priorite', 'date', 'details', 'source', 'version'];
+  const CSV_COLS = ['type', 'titre', 'statut', 'priorite', 'date', 'details', 'source', 'version', 'debut'];
   const CSV_TEMPLATE = [
-    'type;titre;statut;priorite;date;details;source;version',
-    'projet;Mon projet;en dev;;;Pitch en une phrase;Tauri, Rust;1.0.0',
-    'tache;Écrire la page de vente;à faire;haute;2027-01-15;Texte + captures;;',
+    'type;titre;statut;priorite;date;details;source;version;debut',
+    'projet;Mon projet;en dev;;;Pitch en une phrase;Tauri, Rust;1.0.0;',
+    'tache;Écrire la page de vente;à faire;haute;2027-01-15;Texte + captures;;;2027-01-08',
     'tache;Corriger le crash au démarrage;en cours;haute;;;;',
     'idee;Mode sombre;nouveau;normale;;Demandé plusieurs fois;Discord;',
     'retour;L\'installation est trop longue;nouveau;basse;;;Reddit;',
@@ -221,7 +221,7 @@
     const dl = (name, txt, type) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + txt], { type: type || 'text/csv' })); a.download = name; a.click(); };
     modal({
       title: 'Importer un projet (CSV)', width: 640,
-      body: '<p class="dim" style="margin-top:0;font-size:13px">Une ligne par élément, colonne <b>type</b> : <span class="mono">projet, tache, idee, retour, bug, note, version, creneau</span>. Colonnes : <span class="mono">' + CSV_COLS.join(' ; ') + '</span>. Dates en <span class="mono">AAAA-MM-JJ</span> ou <span class="mono">JJ/MM/AAAA</span>. Si un projet du même nom existe, les éléments y sont ajoutés.</p>' +
+      body: '<p class="dim" style="margin-top:0;font-size:13px">Une ligne par élément, colonne <b>type</b> : <span class="mono">projet, tache, idee, retour, bug, note, version, creneau</span>. Colonnes : <span class="mono">' + CSV_COLS.join(' ; ') + '</span>. <span class="mono">date</span> = échéance, <span class="mono">debut</span> = début (facultatif, pour le Gantt). Dates en <span class="mono">AAAA-MM-JJ</span> ou <span class="mono">JJ/MM/AAAA</span>. Si un projet du même nom existe, les éléments y sont ajoutés.</p>' +
         '<button class="btn sm" id="tpl">' + ic('download') + 'Télécharger le modèle</button>' +
         '<div style="margin-top:14px"><label class="f">Projet cible</label><select id="tg"><option value="">Selon la ligne « projet » du fichier</option>' + D.products.map(p => '<option value="' + esc(p.id) + '"' + (p.id === targetId ? ' selected' : '') + '>' + esc(p.name) + '</option>').join('') + '</select></div>' +
         '<div style="margin-top:12px"><label class="f">Fichier CSV</label><input type="file" id="fi" accept=".csv,text/csv"></div><div id="pv" style="margin-top:14px"></div>',
@@ -251,7 +251,7 @@
             const pid = p.id; let n = 0;
             for (const r of rows) {
               const t = r.type;
-              if (t === 'tache' || t === 'tâche' || t === 'task') await Store.save('tasks', { title: r.titre, productId: pid, status: mapTask(r.statut), priority: mapPrio(r.priorite), due: mapDate(r.date), notes: r.details, assignee: Auth.me.username });
+              if (t === 'tache' || t === 'tâche' || t === 'task') await Store.save('tasks', { title: r.titre, productId: pid, status: mapTask(r.statut), priority: mapPrio(r.priorite), due: mapDate(r.date), start: mapDate(r.debut), notes: r.details, assignee: Auth.me.username });
               else if (t === 'idee' || t === 'retour' || t === 'bug') await Store.save('items', { productId: pid, kind: t === 'idee' ? 'idea' : t === 'retour' ? 'feedback' : 'bug', title: r.titre, status: mapItemSt(r.statut), priority: mapPrio(r.priorite), body: r.details, source: r.source });
               else if (t === 'note') await Store.save('notes', { productId: pid, title: r.titre, content: r.details });
               else if (t === 'version') await Store.save('releases', { productId: pid, version: r.titre || r.version, date: mapDate(r.date), notes: r.details });
@@ -286,7 +286,7 @@
       const ts = D.tasks.filter(t => t.productId === p.id);
       L.push('', '### Tâches (' + ts.filter(t => t.status !== 'done').length + ' ouvertes / ' + ts.length + ')');
       ['doing', 'todo', 'done'].forEach(s => ts.filter(t => t.status === s).sort((a, b) => (a.due || '9').localeCompare(b.due || '9')).forEach(t =>
-        L.push('- [' + (s === 'done' ? 'x' : ' ') + '] ' + t.title + ' — ' + tl[s] + ', priorité ' + (t.priority || 'normale') + (t.due ? ', pour le ' + t.due + (s !== 'done' && t.due < t0 ? ' **(EN RETARD)**' : '') : '') + (t.notes ? ' — ' + t.notes.replace(/\n/g, ' ') : ''))));
+        L.push('- [' + (s === 'done' ? 'x' : ' ') + '] ' + t.title + ' — ' + tl[s] + ', priorité ' + (t.priority || 'normale') + (t.start ? ', début ' + t.start : '') + (t.due ? ', pour le ' + t.due + (s !== 'done' && t.due < t0 ? ' **(EN RETARD)**' : '') : '') + (t.notes ? ' — ' + t.notes.replace(/\n/g, ' ') : ''))));
       if (!ts.length) L.push('- (aucune)');
       [['idea', 'Idées'], ['feedback', 'Retours utilisateurs'], ['bug', 'Bugs']].forEach(([k, l]) => {
         const it = D.items.filter(i => i.productId === p.id && i.kind === k);
@@ -476,10 +476,95 @@
     { k: 'productId', l: 'Projet', type: 'select', opts: prodOpts() },
     { k: 'status', l: 'Statut', type: 'select', opts: TASK_ST, def: 'todo' },
     { k: 'priority', l: 'Priorité', type: 'select', opts: ['basse', 'normale', 'haute'], def: 'normale' },
-    { k: 'due', l: 'Pour le', type: 'date' },
+    { k: 'start', l: 'Début (pour le Gantt)', type: 'date' }, { k: 'due', l: 'Échéance', type: 'date' },
     { k: 'assignee', l: 'Pour qui', type: 'select', opts: [['', '—']].concat(D.users.map(u => [u.username, u.name])), def: Auth.me.username },
     { k: 'notes', l: 'Notes', type: 'textarea', full: true }
   ];
+  // ---------- Kanban ----------
+  function renderKanban(host, list, opts) {
+    const cols = [['todo', 'À faire'], ['doing', 'En cours'], ['done', 'Fait']];
+    const prio = { haute: 0, normale: 1, basse: 2 };
+    host.innerHTML = '<div class="kanban k3">' + cols.map(([k, l]) => {
+      let ts = list.filter(t => t.status === k);
+      ts = k === 'done' ? ts.sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0)).slice(0, 30) : ts.sort((a, b) => (prio[a.priority] ?? 1) - (prio[b.priority] ?? 1) || (a.due || '9').localeCompare(b.due || '9'));
+      return '<div class="col" data-st="' + k + '"><h4><span><span class="dot st-' + k + '"></span>' + l + '</span><span class="num">' + list.filter(t => t.status === k).length + '</span></h4>' +
+        ts.map(t => { const p = prod(t.productId); return '<div class="kcard' + (k === 'done' ? ' kdone' : '') + '" draggable="' + opts.W + '" data-id="' + esc(t.id) + '"><div class="tt">' + esc(t.title) + '</div><div class="mt">' + prioIcon(t.priority) + (!opts.productId && p ? '<span class="pchip">' + pico(p, 14) + esc(p.name) + '</span>' : '') + dueLabel(t.due, k === 'done') + '</div></div>'; }).join('') +
+        (opts.W && k !== 'done' ? '<button class="kadd" data-add="' + k + '">' + ic('plus') + 'Ajouter</button>' : '') + '</div>';
+    }).join('') + '</div>';
+    host.querySelectorAll('.kcard').forEach(c => {
+      c.onclick = () => { const t = byId(D.tasks, c.dataset.id); editModal({ col: 'tasks', title: t.title, fields: taskF(), doc: t, required: 'title', section: 'tasks' }); };
+      c.ondragstart = e => { e.dataTransfer.setData('text/plain', c.dataset.id); c.classList.add('dragging'); };
+      c.ondragend = () => c.classList.remove('dragging');
+    });
+    host.querySelectorAll('.col').forEach(col => {
+      col.ondragover = e => { e.preventDefault(); col.classList.add('drop'); };
+      col.ondragleave = e => { if (!col.contains(e.relatedTarget)) col.classList.remove('drop'); };
+      col.ondrop = e => {
+        e.preventDefault(); col.classList.remove('drop');
+        const t = byId(D.tasks, e.dataTransfer.getData('text/plain'));
+        if (t && t.status !== col.dataset.st && opts.W) safe(() => Store.save('tasks', Object.assign({}, t, { status: col.dataset.st }, col.dataset.st === 'done' ? { doneAt: Date.now() } : {})));
+      };
+    });
+    host.querySelectorAll('[data-add]').forEach(b => b.onclick = () => editModal({ col: 'tasks', title: 'Tâche', fields: taskF(), doc: { status: b.dataset.add, productId: opts.productId || '', assignee: Auth.me.username }, required: 'title', section: 'tasks' }));
+  }
+
+  // ---------- Gantt ----------
+  function renderGantt(v) {
+    const DW = ui.ganttZoom === 'month' ? 12 : 30;            // largeur d'un jour (px)
+    const weeks = ui.ganttZoom === 'month' ? 26 : 10;
+    const start = new Date(); start.setHours(12, 0, 0, 0); start.setDate(start.getDate() - ((start.getDay() + 6) % 7) - 7 + (ui.ganttOff || 0) * 7);
+    const days = Array.from({ length: weeks * 7 }, (_, i) => { const d = new Date(start); d.setDate(start.getDate() + i); return d; });
+    const iso = d => d.toISOString().slice(0, 10);
+    const first = iso(days[0]), last = iso(days[days.length - 1]), t0 = today();
+    const idx = s => Math.round((new Date(s + 'T12:00') - start) / 864e5);
+    const W = days.length * DW;
+    const showDone = !!ui.ganttDone;
+    // En-tête : mois + jours
+    let months = '', m0 = -1, mStart = 0;
+    days.forEach((d, i) => { if (d.getMonth() !== m0) { if (m0 >= 0) months += '<div class="gm" style="left:' + mStart * DW + 'px;width:' + (i - mStart) * DW + 'px">' + days[mStart].toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }) + '</div>'; m0 = d.getMonth(); mStart = i; } });
+    months += '<div class="gm" style="left:' + mStart * DW + 'px;width:' + (days.length - mStart) * DW + 'px">' + days[mStart].toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }) + '</div>';
+    const dayCells = days.map((d, i) => '<div class="gd' + (d.getDay() === 0 || d.getDay() === 6 ? ' we' : '') + (iso(d) === t0 ? ' td' : '') + '" style="left:' + i * DW + 'px;width:' + DW + 'px">' + (DW >= 24 || d.getDay() === 1 ? d.getDate() : '') + '</div>').join('');
+    const grid = '<div class="ggrid" style="width:' + W + 'px">' + days.map((d, i) => (d.getDay() === 0 || d.getDay() === 6) ? '<i style="left:' + i * DW + 'px;width:' + DW + 'px"></i>' : '').join('') + (t0 >= first && t0 <= last ? '<b class="gnow" style="left:' + (idx(t0) * DW + DW / 2) + 'px"></b>' : '') + '</div>';
+    let rows = '', hidden = 0;
+    const groups = D.products.map(p => ({ p, id: p.id })).concat([{ p: { name: 'Général', color: '#6f7787' }, id: '' }]);
+    groups.forEach(({ p, id }) => {
+      const ts = D.tasks.filter(t => (t.productId || '') === id && (showDone || t.status !== 'done'));
+      const dated = ts.filter(t => t.due || t.start);
+      hidden += ts.length - dated.length;
+      const rel = id ? D.releases.filter(r => r.productId === id && r.date >= first && r.date <= last) : [];
+      if (!dated.length && !rel.length) return;
+      // Ligne projet : étendue des tâches + jalons (versions)
+      const s = dated.map(t => t.start || t.due).sort()[0], e = dated.map(t => t.due || t.start).sort().pop();
+      const span = s ? '<div class="gspan" style="left:' + Math.max(0, idx(s)) * DW + 'px;width:' + Math.max(1, Math.min(idx(e), days.length - 1) - Math.max(0, idx(s)) + 1) * DW + 'px;--pc:' + esc(p.color || '#10de8c') + '"></div>' : '';
+      const ms = rel.map(r => '<div class="gms" style="left:' + (idx(r.date) * DW + DW / 2) + 'px" title="v' + esc(r.version) + ' — ' + fdate(r.date) + '"><span>v' + esc(r.version) + '</span></div>').join('');
+      rows += '<div class="grow-r gproj"><div class="glab">' + (id ? pico(p, 18) : '') + '<b>' + esc(p.name) + '</b><span class="muted">' + dated.length + '</span></div><div class="gtl" style="width:' + W + 'px">' + span + ms + '</div></div>';
+      dated.sort((a, b) => (a.start || a.due).localeCompare(b.start || b.due)).forEach(t => {
+        const a = t.start || t.due, b = t.due || t.start;
+        let i0 = idx(a), i1 = idx(b); if (i1 < i0) [i0, i1] = [i1, i0];
+        const out = i1 < 0 || i0 >= days.length;
+        const left = Math.max(0, i0), right = Math.min(days.length - 1, i1);
+        const late = t.status !== 'done' && t.due && t.due < t0;
+        rows += '<div class="grow-r" data-t="' + esc(t.id) + '"><div class="glab"><span class="prio-wrap">' + prioIcon(t.priority) + '</span><span class="gname' + (t.status === 'done' ? ' gdone' : '') + '">' + esc(t.title) + '</span></div><div class="gtl" style="width:' + W + 'px">' +
+          (out ? '<div class="gout">' + (i1 < 0 ? '← ' : '') + fdate(b) + (i0 >= days.length ? ' →' : '') + '</div>' :
+            '<div class="gbar st-' + t.status + (late ? ' late' : '') + (t.start ? '' : ' single') + '" style="left:' + left * DW + 'px;width:' + Math.max(DW, (right - left + 1) * DW) + 'px;--pc:' + esc(prodColor(t.productId)) + '" title="' + esc(t.title) + ' — ' + (t.start ? fdate(t.start) + ' → ' : '') + fdate(b) + '">' + ((right - left + 1) * DW > 90 ? '<span>' + esc(t.title) + '</span>' : '') + '</div>') +
+          '</div></div>';
+      });
+    });
+    v.innerHTML = '<div class="toolbar"><div class="seg"><button data-z="week" class="' + (ui.ganttZoom !== 'month' ? 'on' : '') + '">Semaines</button><button data-z="month" class="' + (ui.ganttZoom === 'month' ? 'on' : '') + '">Mois</button></div>' +
+      '<button class="btn sm" id="gp">←</button><button class="btn sm" id="gt">Aujourd\'hui</button><button class="btn sm" id="gn">→</button>' +
+      '<span style="flex:1"></span><label class="dim switch"><input type="checkbox" id="gdn"' + (showDone ? ' checked' : '') + '> Tâches faites</label></div>' +
+      (rows ? '<div class="gantt"><div class="ghead"><div class="glab ghl">Tâche</div><div class="gtl" style="width:' + W + 'px"><div class="gmonths">' + months + '</div><div class="gdays">' + dayCells + '</div></div></div><div class="gbody">' + grid + rows + '</div></div>'
+        : '<div class="card empty">Aucune tâche datée sur cette période. Donne une <b>date de début</b> et une <b>échéance</b> à tes tâches pour les voir ici.</div>') +
+      '<p class="muted" style="font-size:12px;margin-top:10px">Barre = du <b>début</b> à l\'<b>échéance</b> (champs de la tâche). Losange = version publiée. Ligne verte = aujourd\'hui.' + (hidden ? ' ' + hidden + ' tâche(s) sans date non affichée(s).' : '') + '</p>';
+    v.querySelectorAll('[data-z]').forEach(b => b.onclick = () => { ui.ganttZoom = b.dataset.z; renderGantt(v); });
+    v.querySelector('#gp').onclick = () => { ui.ganttOff = (ui.ganttOff || 0) - (ui.ganttZoom === 'month' ? 8 : 4); renderGantt(v); };
+    v.querySelector('#gn').onclick = () => { ui.ganttOff = (ui.ganttOff || 0) + (ui.ganttZoom === 'month' ? 8 : 4); renderGantt(v); };
+    v.querySelector('#gt').onclick = () => { ui.ganttOff = 0; renderGantt(v); };
+    v.querySelector('#gdn').onchange = e => { ui.ganttDone = e.target.checked; renderGantt(v); };
+    v.querySelectorAll('.grow-r[data-t]').forEach(r => r.onclick = () => { const t = byId(D.tasks, r.dataset.t); editModal({ col: 'tasks', title: t.title, fields: taskF(), doc: t, required: 'title', section: 'tasks' }); });
+    const g = v.querySelector('.gantt'); if (g && t0 >= first) g.scrollLeft = Math.max(0, idx(t0) * DW - 140);
+  }
+
   // ---------- Tâches : liste façon Things/Linear ----------
   // Ajout rapide : « Appeler X demain ! » → date = demain, priorité haute.
   const DAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
@@ -547,8 +632,9 @@
     const opts = { W, productId };
     v.innerHTML = (W ? '<div class="quick"><span class="quick-ic">' + ic('plus') + '</span><input id="qt" placeholder="Ajouter une tâche…  ex. « Corriger l\'export demain ! »" autocomplete="off">' + (productId ? '' : '<select id="qp">' + prodOpts().map(([k, l]) => '<option value="' + esc(k) + '"' + (k === fp ? ' selected' : '') + '>' + esc(l) + '</option>').join('') + '</select>') + '</div><div class="quick-hint" id="qh">Astuces : <b>!</b> = priorité haute · <b>aujourd\'hui</b>, <b>demain</b>, <b>lundi</b>, <b>24/12</b> = date</div>' : '') +
       '<div class="toolbar">' + (productId ? '' : '<div class="seg" id="fpSeg"><button data-p="" class="' + (!fp ? 'on' : '') + '">Tous</button>' + D.products.map(p => '<button data-p="' + esc(p.id) + '" class="' + (fp === p.id ? 'on' : '') + '">' + esc(p.name) + '</button>').join('') + '<button data-p="__none" class="' + (fp === '__none' ? 'on' : '') + '">Général</button></div>') +
-      '<span style="flex:1"></span><label class="dim switch"><input type="checkbox" id="sd"' + (showDone ? ' checked' : '') + '> Tâches faites (' + list.filter(t => t.status === 'done').length + ')</label></div>' +
-      (groups.length ? groups.map(([l, g, cls]) => '<div class="group-h ' + (cls || '') + '">' + l + ' <span class="num">' + g.length + '</span></div><div class="list-card">' + sort(g).map(t => taskRowHTML(t, opts)).join('') + '</div>').join('')
+      '<span style="flex:1"></span>' + (ui.taskView === 'kanban' ? '' : '<label class="dim switch"><input type="checkbox" id="sd"' + (showDone ? ' checked' : '') + '> Tâches faites (' + list.filter(t => t.status === 'done').length + ')</label>') +
+      '<div class="seg" id="tv"><button data-v="list" class="' + (ui.taskView !== 'kanban' ? 'on' : '') + '">' + ic('menu') + 'Liste</button><button data-v="kanban" class="' + (ui.taskView === 'kanban' ? 'on' : '') + '">' + ic('grid') + 'Kanban</button></div></div>' +
+      (ui.taskView === 'kanban' ? '<div id="kb"></div>' : groups.length ? groups.map(([l, g, cls]) => '<div class="group-h ' + (cls || '') + '">' + l + ' <span class="num">' + g.length + '</span></div><div class="list-card">' + sort(g).map(t => taskRowHTML(t, opts)).join('') + '</div>').join('')
         : '<div class="card empty">' + ic('check') + '<div style="margin-top:8px">Rien à faire ici. Ajoute une tâche ci-dessus.</div></div>');
     const rerender = () => renderTaskList(v, { productId });
     const add = async () => {
@@ -561,7 +647,9 @@
     if (W) { v.querySelector('#qt').onkeydown = e => { if (e.key === 'Enter') add(); }; }
     v.querySelectorAll('#fpSeg [data-p]').forEach(b => b.onclick = () => { ui.filter.taskProd = b.dataset.p; rerender(); });
     if (fp === '__none') { /* filtre « Général » */ }
-    v.querySelector('#sd').onchange = e => { ui.filter.showDone = e.target.checked; rerender(); };
+    const sd = v.querySelector('#sd'); if (sd) sd.onchange = e => { ui.filter.showDone = e.target.checked; rerender(); };
+    v.querySelectorAll('#tv [data-v]').forEach(b => b.onclick = () => { ui.taskView = b.dataset.v; localStorage.setItem('vx-taskview', b.dataset.v); rerender(); });
+    if (ui.taskView === 'kanban') renderKanban(v.querySelector('#kb'), list, opts);
     bindTaskRows(v, W);
   }
   VIEWS.tasks = {
@@ -652,10 +740,12 @@
   }
   VIEWS.planning = {
     title: 'Planning',
-    sub: () => { const w = weekDays(ui.week); return 'Semaine du ' + fdate(w[0]) + ' au ' + fdate(w[6]); },
+    sub: () => { if (ui.planMode === 'gantt') return 'Vue Gantt — tâches datées par projet, versions en jalons'; const w = weekDays(ui.week); return 'Semaine du ' + fdate(w[0]) + ' au ' + fdate(w[6]); },
     action: () => editModal({ col: 'events', title: 'Créneau', fields: evF(), required: 'title' }), actionLabel: 'Nouveau créneau',
-    extraActions: () => '<button class="btn" id="wp">←</button><button class="btn" id="wt">Aujourd\'hui</button><button class="btn" id="wn">→</button>' + (Auth.canRead('planning') ? '<button class="btn" id="wd">' + ic('send') + 'Discord</button>' : ''),
+    extraActions: () => '<div class="seg" id="pm"><button data-m="week" class="' + (ui.planMode !== 'gantt' ? 'on' : '') + '">Semaine</button><button data-m="gantt" class="' + (ui.planMode === 'gantt' ? 'on' : '') + '">Gantt</button></div>' + (ui.planMode === 'gantt' ? '' : '<button class="btn" id="wp">←</button><button class="btn" id="wt">Aujourd\'hui</button><button class="btn" id="wn">→</button>' + (Auth.canRead('planning') ? '<button class="btn" id="wd">' + ic('send') + 'Discord</button>' : '')),
     bind() {
+      document.querySelectorAll('#pm [data-m]').forEach(b => b.onclick = () => { ui.planMode = b.dataset.m; localStorage.setItem('vx-planmode', b.dataset.m); draw(); });
+      if (ui.planMode === 'gantt') return;
       $('#wp').onclick = () => { ui.week--; draw(); }; $('#wn').onclick = () => { ui.week++; draw(); }; $('#wt').onclick = () => { ui.week = 0; draw(); };
       const wd = $('#wd'); if (wd) wd.onclick = () => {
         const days = weekDays(ui.week);
@@ -664,6 +754,7 @@
       };
     },
     render(v) {
+      if (ui.planMode === 'gantt') return renderGantt(v);
       const days = weekDays(ui.week), t0 = today();
       v.innerHTML = '<div class="week">' + days.map(d => {
         const ev = D.events.filter(e => e.date === d).sort((a, b) => (a.start || '').localeCompare(b.start || ''));

@@ -3,6 +3,12 @@
 Versions au format MAJEUR.MINEUR.CORRECTIF. À chaque mise à jour : incrémenter
 `VX_VERSION` dans `assets/config.js` **et** les `?v=` dans `index.html` / `login.html`.
 
+## 1.5.0 — 10 déc. 2026
+- **Kanban** : bascule Liste / Kanban dans les Tâches (global et par projet), glisser-déposer entre À faire / En cours / Fait.
+- **Gantt** : onglet dans le Planning — tâches par projet du début à l'échéance, versions en jalons,
+  ligne « aujourd'hui », zoom semaines / mois, retards encadrés en rouge.
+- Champ **Début** sur les tâches ; colonne `debut` facultative dans l'import CSV ; `docs/nilo.csv` daté pour le Gantt.
+
 ## 1.4.0 — 10 déc. 2026
 Refonte de l'ergonomie, inspirée de Linear (clavier, palette) et Things 3 (Aujourd'hui / À venir) :
 - Palette de commandes **Ctrl K** : naviguer, créer, rechercher dans tâches, idées, bugs et notes.

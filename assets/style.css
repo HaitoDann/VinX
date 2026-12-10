@@ -337,3 +337,55 @@ a.stat[href]:hover{transform:translateY(-1px)}
 .tabs{margin-bottom:16px}
 .tabs a{padding:8px 12px}
 @media(max-width:860px){.side{width:260px}.app{grid-template-columns:1fr}}
+
+/* ============ v1.5 — Kanban & Gantt ============ */
+.seg button{display:inline-flex;align-items:center;gap:5px}
+.seg button svg.i{width:14px;height:14px}
+.kanban.k3{grid-template-columns:repeat(3,minmax(260px,1fr))}
+.kanban .col{background:var(--surface-2);box-shadow:none;min-height:300px;display:flex;flex-direction:column}
+.kanban .col h4 span{display:inline-flex;align-items:center;gap:7px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.dot.st-doing{background:var(--warn)}.dot.st-done{background:var(--ok)}
+.kcard{background:var(--surface);border:1px solid var(--border);box-shadow:var(--shadow);transition:transform .1s ease-out}
+.kcard:hover{transform:translateY(-1px)}
+.kcard.dragging{opacity:.4}
+.kcard.kdone .tt{text-decoration:line-through;color:var(--muted)}
+.kcard .mt{gap:10px}
+.kadd{display:flex;align-items:center;gap:6px;background:none;border:1px dashed var(--border-2);border-radius:var(--r);padding:7px 10px;color:var(--muted);cursor:pointer;font-size:12.5px;margin-top:auto}
+.kadd:hover{color:var(--text);border-color:var(--accent)}
+.kadd svg.i{width:14px;height:14px}
+
+.gantt{background:var(--surface);border-radius:var(--r-lg);box-shadow:var(--shadow);overflow:auto;max-height:calc(100vh - 230px);position:relative}
+.ghead{display:flex;position:sticky;top:0;z-index:3;background:var(--surface);border-bottom:1px solid var(--border)}
+.gbody{position:relative}
+.glab{position:sticky;left:0;z-index:2;flex:none;width:260px;background:var(--surface);display:flex;align-items:center;gap:8px;padding:0 12px;border-right:1px solid var(--border);min-height:36px;overflow:hidden}
+.ghl{font-size:12px;color:var(--muted);z-index:4}
+.gtl{position:relative;flex:none;min-height:36px}
+.gmonths{position:relative;height:22px;border-bottom:1px solid var(--border)}
+.gm{position:absolute;top:0;height:22px;line-height:22px;padding-left:6px;font-size:11.5px;color:var(--dim);font-weight:600;text-transform:capitalize;border-left:1px solid var(--border);white-space:nowrap;overflow:hidden}
+.gdays{position:relative;height:22px}
+.gd{position:absolute;top:0;height:22px;line-height:22px;text-align:center;font-size:10.5px;color:var(--muted);font-family:var(--mono)}
+.gd.we{color:var(--border-2)}.gd.td{color:var(--accent);font-weight:700}
+.ggrid{position:absolute;top:0;bottom:0;left:260px;pointer-events:none}
+.ggrid i{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--text) 3%,transparent)}
+.gnow{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--accent);opacity:.7}
+.grow-r{display:flex;border-bottom:1px solid var(--border);cursor:pointer}
+.grow-r:hover .glab,.grow-r:hover{background:var(--surface-2)}
+.grow-r.gproj{cursor:default;background:color-mix(in srgb,var(--surface-2) 60%,transparent)}
+.grow-r.gproj .glab{background:var(--surface-2)}
+.gproj .glab b{font-size:13px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gname{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gname.gdone{text-decoration:line-through;color:var(--muted)}
+.prio-wrap{display:flex;flex:none}
+.gbar{position:absolute;top:8px;height:20px;border-radius:5px;background:color-mix(in srgb,var(--pc) 75%,transparent);display:flex;align-items:center;padding:0 7px;overflow:hidden;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--pc) 90%,#000 10%)}
+.gbar span{font-size:11px;font-weight:600;color:#06130d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gbar.single{border-radius:10px}
+.gbar.st-doing{background-image:repeating-linear-gradient(45deg,transparent 0 6px,rgba(255,255,255,.18) 6px 12px)}
+.gbar.st-done{opacity:.35}
+.gbar.late{box-shadow:inset 0 0 0 2px var(--err)}
+.gspan{position:absolute;top:15px;height:6px;border-radius:3px;background:color-mix(in srgb,var(--pc) 35%,transparent)}
+.gms{position:absolute;top:9px;width:14px;height:14px;margin-left:-7px;transform:rotate(45deg);background:var(--accent);border:2px solid var(--surface);z-index:1}
+.gms span{position:absolute;left:16px;top:-6px;transform:rotate(-45deg);transform-origin:left;font-size:10.5px;font-family:var(--mono);color:var(--accent);white-space:nowrap}
+.gout{position:sticky;left:270px;top:0;line-height:36px;font-size:11.5px;color:var(--muted);padding-left:8px}
+@media(max-width:860px){.glab{width:150px}.ggrid{left:150px}}
+.ghead,.grow-r{width:max-content;min-width:100%}
