@@ -7,7 +7,7 @@ rules_version = '2';
 //
 //  Modèle (repris d'ARCHI) : users/{uid} =
 //    { name, username, title, role: 'admin'|'member', disabled: bool,
-//      sections: { dashboard, clients, projects, tasks, invoices, expenses, team } }
+//      sections: { dashboard, products, tasks, planning, finances, team } }
 //  Chaque section vaut 'edit' (voir + modifier), 'view' (voir) ou est absente.
 // ============================================================
 service cloud.firestore {
@@ -30,12 +30,18 @@ service cloud.firestore {
     }
 
     // ---- Modules métier ----
-    // Le tableau de bord a besoin des projets / tâches / clients en lecture.
-    match /clients/{id}  { allow read: if canRead('clients') || canRead('dashboard') || canRead('invoices') || canRead('projects'); allow write: if canWrite('clients'); }
-    match /projects/{id} { allow read: if canRead('projects') || canRead('dashboard') || canRead('tasks') || canRead('invoices'); allow write: if canWrite('projects'); }
-    match /tasks/{id}    { allow read: if canRead('tasks') || canRead('dashboard') || canRead('projects') || canRead('team'); allow write: if canWrite('tasks'); }
-    match /invoices/{id} { allow read: if canRead('invoices') || canRead('clients'); allow write: if canWrite('invoices'); }
-    match /expenses/{id} { allow read: if canRead('expenses'); allow write: if canWrite('expenses'); }
+    // Espaces projet : fiche, idées/retours/bugs, notes, versions → droit « products ».
+    function prodRead() { return canRead('products') || canRead('dashboard') || canRead('tasks') || canRead('planning') || canRead('finances'); }
+    match /products/{id} { allow read: if prodRead(); allow write: if canWrite('products'); }
+    match /items/{id}    { allow read: if canRead('products') || canRead('dashboard'); allow write: if canWrite('products'); }
+    match /notes/{id}    { allow read: if canRead('products'); allow write: if canWrite('products'); }
+    match /releases/{id} { allow read: if canRead('products') || canRead('dashboard'); allow write: if canWrite('products'); }
+    match /tasks/{id}    { allow read: if canRead('tasks') || canRead('products') || canRead('dashboard') || canRead('planning') || canRead('team'); allow write: if canWrite('tasks'); }
+    match /events/{id}   { allow read: if canRead('planning') || canRead('dashboard'); allow write: if canWrite('planning'); }
+    match /revenues/{id} { allow read: if canRead('finances'); allow write: if canWrite('finances'); }
+    match /expenses/{id} { allow read: if canRead('finances'); allow write: if canWrite('finances'); }
+    // Réglages (webhooks Discord) : lecture membres actifs (pour publier), écriture admin.
+    match /settings/{id} { allow read: if active(); allow write: if isAdmin(); }
 
     // Tout le reste : refusé.
     match /{document=**} { allow read, write: if false; }

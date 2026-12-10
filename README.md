@@ -7,23 +7,27 @@ Site 100 % statique (GitHub Pages possible), backend **Firebase** (Auth + Firest
 
 ## Modules
 
+Pensé pour un studio solo/duo qui crée ses propres logiciels (et bientôt des jeux).
+
 | Module | Contenu |
 |---|---|
-| **Tableau de bord** | CA encaissé, à encaisser, dépenses, résultat, activité sur 6 mois, mes tâches, projets actifs, factures en retard / devis en attente |
-| **Clients** | Fiches société/contact, statut (prospect/actif/inactif), CA facturé par client |
-| **Projets** | Client, budget, échéance, avancement, responsable, nb de tâches terminées |
-| **Tâches** | Kanban (À faire → En cours → En revue → Terminé) en glisser-déposer, filtres par personne/projet |
-| **Devis & factures** | Numérotation auto (`D-2026-001`, `F-2026-001`), lignes + TVA, statut, retard auto, conversion devis → facture, impression / PDF |
-| **Dépenses** | Catégories, répartition annuelle, export CSV (Excel) |
-| **Équipe** | Annuaire des membres et charge de tâches |
-| **Comptes** (admin) | Création des comptes, rôles, droits par module |
+| **Accueil** | Projets actifs, tâches en cours et à venir, agenda des 7 jours, bugs ouverts, boîte de réception des idées/retours à trier |
+| **Projets** | Un **espace par projet** : fiche (pitch, technos, modèle économique, prix de licence, liens), tâches, idées & retours, bugs, notes/wiki en markdown, versions (changelog) |
+| **Tâches** | Liste simple « au feeling » : ajout rapide, En cours / À faire / Fait, priorité, date |
+| **Planning** | Semaine en 7 colonnes : créneaux + tâches datées, couleur par projet, envoi du planning sur Discord |
+| **Finances** | Revenus (ventes de licences…) et dépenses, résultat annuel, 12 derniers mois, revenus par projet, export CSV |
+| **Équipe** | Annuaire des membres |
+| **Comptes** / **Réglages** (admin) | Comptes et droits par module · webhooks Discord par salon |
+
+Repris d'Archi : comptes par pseudo et droits par module, publication sur Discord par webhook
+(notes de version, planning de la semaine).
 
 ## Comptes & droits (repris d'ARCHI)
 
 - Connexion par **nom d'utilisateur** (pas d'e-mail) : en interne `pseudo@vinx.local`.
 - Deux rôles : **Administrateur** (tout + gestion des comptes) et **Membre**.
 - Pour chaque module : **Aucun / Voir / Modifier**, avec préréglages
-  *Direction, Commercial, Chef de projet, Collaborateur, Comptable*.
+  *Associé, Développeur, Testeur, Comptable*.
 - Un module non autorisé disparaît du menu ; en « Voir », l'interface passe en lecture seule.
 - L'admin crée les comptes sans être déconnecté ; chacun change son mot de passe (menu en bas à gauche).
 - La protection réelle est assurée par [`firestore.rules`](firestore.rules).
@@ -35,8 +39,7 @@ Site 100 % statique (GitHub Pages possible), backend **Firebase** (Auth + Firest
 avec `admin` / `admin`. Les données d'exemple sont stockées dans le navigateur.
 
 **Production** : voir [SECURITE.md](SECURITE.md) — créer un projet Firebase, coller sa config dans
-`assets/config.js`, publier les règles, créer le premier admin. Les infos de l'entreprise
-(nom, SIRET, adresse, TVA par défaut) qui apparaissent sur les factures sont aussi dans `assets/config.js`.
+`assets/config.js`, publier les règles, créer le premier admin. 
 
 ## Structure
 

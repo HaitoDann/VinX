@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>VinX Labs — Connexion</title>
+<link rel="icon" href="assets/logo.svg">
 <script>document.documentElement.dataset.theme=localStorage.getItem('vx-theme')||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark')</script>
 <link rel="stylesheet" href="assets/style.css">
 <style>
@@ -11,7 +12,7 @@
   .login{width:380px;max-width:100%}
   .login .card{padding:32px 28px 26px}
   .head{text-align:center;margin-bottom:22px}
-  .head .logo{width:44px;height:44px;font-size:20px;margin:0 auto 12px;border-radius:12px}
+  .head .logo{width:64px;height:48px;margin:0 auto 14px}
   .head h1{margin:0;font-size:20px}
   .head p{margin:4px 0 0;color:var(--muted);font-size:13px}
   .field{margin-bottom:14px}
@@ -25,9 +26,9 @@
 <div class="login">
   <div class="card">
     <div class="head">
-      <div class="logo">V</div>
+      <div class="logo" role="img" aria-label="Logo VinX Labs"></div>
       <h1>VinX Labs</h1>
-      <p>Espace de gestion interne</p>
+      <p>Studio — espace de pilotage</p>
     </div>
     <div class="hint" id="demo" hidden>Mode démo — connecte-toi avec <b>admin</b> / <b>admin</b></div>
     <form id="f">

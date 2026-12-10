@@ -18,21 +18,19 @@
 
   // Modules métier (clé = section de droits)
   const MODULES = [
-    { key: 'dashboard', label: 'Tableau de bord', icon: 'grid' },
-    { key: 'clients',   label: 'Clients',         icon: 'users' },
-    { key: 'projects',  label: 'Projets',         icon: 'folder' },
-    { key: 'tasks',     label: 'Tâches',          icon: 'check' },
-    { key: 'invoices',  label: 'Devis & factures',icon: 'file' },
-    { key: 'expenses',  label: 'Dépenses',        icon: 'wallet' },
-    { key: 'team',      label: 'Équipe',          icon: 'id' }
+    { key: 'dashboard', label: 'Accueil',   icon: 'grid' },
+    { key: 'products',  label: 'Projets',   icon: 'box' },
+    { key: 'tasks',     label: 'Tâches',    icon: 'check' },
+    { key: 'planning',  label: 'Planning',  icon: 'cal' },
+    { key: 'finances',  label: 'Finances',  icon: 'wallet' },
+    { key: 'team',      label: 'Équipe',    icon: 'id' }
   ];
   const SECTION_KEYS = MODULES.map(m => m.key);
   const PRESETS = {
-    'Direction':   { dashboard: 'edit', clients: 'edit', projects: 'edit', tasks: 'edit', invoices: 'edit', expenses: 'edit', team: 'edit' },
-    'Commercial':  { dashboard: 'view', clients: 'edit', projects: 'view', tasks: 'edit', invoices: 'edit', team: 'view' },
-    'Chef de projet': { dashboard: 'view', clients: 'view', projects: 'edit', tasks: 'edit', team: 'view' },
-    'Collaborateur':  { projects: 'view', tasks: 'edit', team: 'view' },
-    'Comptable':   { dashboard: 'view', clients: 'view', invoices: 'edit', expenses: 'edit' }
+    'Associé':       { dashboard: 'edit', products: 'edit', tasks: 'edit', planning: 'edit', finances: 'edit', team: 'edit' },
+    'Développeur':   { dashboard: 'view', products: 'edit', tasks: 'edit', planning: 'edit', team: 'view' },
+    'Testeur':       { products: 'view', tasks: 'view', planning: 'view' },
+    'Comptable':     { dashboard: 'view', finances: 'edit' }
   };
 
   const normUser = u => String(u || '').trim().toLowerCase().replace(/[^a-z0-9._-]/g, '');
@@ -70,12 +68,12 @@
     return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
   }
   async function demoEnsureSeed() {
+    if (LS.get('vx-seed', 0) !== 2 && window.VX_SEED) { window.VX_SEED(LS); LS.set('vx-seed', 2); }
     const users = LS.get('vx-demo-users', null);
     if (users) return;
     LS.set('vx-demo-users', {
       u_admin: { name: 'Administrateur', username: 'admin', role: 'admin', disabled: false, title: 'Fondateur', sections: {}, pw: await sha('admin'), createdAt: Date.now() }
     });
-    if (window.VX_SEED) window.VX_SEED(LS);
   }
 
   // ---------------- API d'authentification ----------------
@@ -189,7 +187,7 @@
   window.addEventListener('storage', e => { if (e.key && e.key.startsWith('vx-')) Bus.emit(e.key === 'vx-demo-users' ? 'users' : e.key.replace('vx-data-', '')); });
 
   // ---------------- Données métier ----------------
-  // Une collection Firestore par module : clients, projects, tasks, invoices, expenses
+  // Collections : products, tasks, items, notes, releases, events, revenues, expenses, settings
   const Store = {
     subscribe(col, cb) {
       if (DEMO) { const emit = () => cb(LS.get('vx-data-' + col, [])); emit(); return Bus.on(col, emit); }
