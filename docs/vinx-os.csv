@@ -1,0 +1,36 @@
+type;titre;statut;priorite;date;details;source;version;debut
+projet;VinX OS;en dev;basse;;Distribution Linux de bureautique (Debian 13) : simple, ergonomique, stable. Projet de fond, avancé à petit rythme.;Debian 13, Qt 6 / QML, KWin, live-build;0.55.0;
+note;Rythme VinX OS;;;;"Projet long terme : on avance sans pression.
+- 1 session de 2 h par semaine (dimanche matin), pas plus
+- Une seule étape à la fois, prise dans la roadmap
+- Pas de nouvelle fonction avant la 1.0 (règle d'entrée ADR 0050)
+- Si une semaine saute, rien ne se décale : on reprend la tâche suivante
+- Priorités du studio d'abord : Nilo 1.0.2, puis Sat'each, puis Robin's colors
+- Objectif 1.0 : été 2027, sans date ferme";;;
+tache;Construire une ISO neuve et installer en btrfs sur le portable;a faire;normale;10/01/2027;Étape 6.4 : sudo ./distro/build.sh puis installation chiffrée. Lancer vinx-dev rapport.;;;03/01/2027
+tache;Recette 1 : installation, démarrage et bureau;a faire;normale;24/01/2027;RECETTE.md sections 1 et 2. Noter les ❌ sans corriger tout de suite.;;;17/01/2027
+tache;Recette 2 : Paramètres;a faire;normale;14/02/2027;RECETTE.md section 3, une page par session si besoin.;;;31/01/2027
+tache;Recette 3 : applications et système;a faire;normale;07/03/2027;Store, Fichiers, Installer, instantanés btrfs, sauvegarde.;;;21/02/2027
+tache;Envoyer le rapport de recette à Claude et trier les corrections;a faire;normale;14/03/2027;Étape 6.5 : archive vinx-dev rapport + liste des ❌.;;;08/03/2027
+tache;Valider les « à voir sur le portable » (design, espaces, Bluetooth);a faire;basse;04/04/2027;Lot design D.1 à D.9, agent Bluetooth, Fichiers par gvfs.;;;15/03/2027
+tache;Choisir la variante du fond « VinX Logo » (D.5);a faire;basse;31/01/2027;Petit choix rapide, à faire un soir.;;;
+tache;Se détacher de KDE : mots de passe Wi-Fi/VPN et énergie;a faire;basse;02/05/2027;Étape 3 briques 4 et 5 (ADR 0058), après la recette.;;;05/04/2027
+tache;Écrire l'ADR « garder KWin seul »;a faire;basse;16/05/2027;Étape 5 de l'ADR 0051.;;;03/05/2027
+tache;Seconde recette complète sur ISO neuve;a faire;normale;13/06/2027;Tout doit être ✅ ou ➖ avant la 1.0.;;;17/05/2027
+tache;Publier VinX OS 1.0;a faire;normale;31/07/2027;Phase 7 : ISO signée + SHA256SUMS, release GitHub, page vinxlabs.fr/VinX-OS, guide, notes de version, CONTRIBUTING/SECURITY.;;;14/06/2027
+idee;Après 1.0 : lecteur PDF VinX, comptes en ligne, ISO arm64;nouveau;basse;;Liste « après 1.0 » de la roadmap.;;;
+creneau;Session VinX OS;;;2026-12-13;10:00-12:00;;;
+creneau;Session VinX OS;;;2026-12-20;10:00-12:00;;;
+creneau;Session VinX OS;;;2027-01-03;10:00-12:00;;;
+creneau;Session VinX OS;;;2027-01-10;10:00-12:00;;;
+creneau;Session VinX OS;;;2027-01-17;10:00-12:00;;;
+creneau;Session VinX OS;;;2027-01-24;10:00-12:00;;;
+creneau;Session VinX OS;;;2027-01-31;10:00-12:00;;;
+creneau;Session VinX OS;;;2027-02-07;10:00-12:00;;;
+creneau;Session VinX OS;;;2027-02-14;10:00-12:00;;;
+creneau;Session VinX OS;;;2027-02-21;10:00-12:00;;;
+creneau;Session VinX OS;;;2027-02-28;10:00-12:00;;;
+creneau;Session VinX OS;;;2027-03-07;10:00-12:00;;;
+creneau;Session VinX OS;;;2027-03-14;10:00-12:00;;;
+creneau;Session VinX OS;;;2027-03-21;10:00-12:00;;;
+creneau;Session VinX OS;;;2027-03-28;10:00-12:00;;;
