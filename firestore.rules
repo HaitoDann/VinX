@@ -1,0 +1,43 @@
+rules_version = '2';
+
+// ============================================================
+//  VinX Labs — Règles de sécurité Firestore
+//  SEULE protection réelle des données : à publier dans la console
+//  Firebase (Firestore → Règles) ou via `firebase deploy --only firestore:rules`.
+//
+//  Modèle (repris d'ARCHI) : users/{uid} =
+//    { name, username, title, role: 'admin'|'member', disabled: bool,
+//      sections: { dashboard, clients, projects, tasks, invoices, expenses, team } }
+//  Chaque section vaut 'edit' (voir + modifier), 'view' (voir) ou est absente.
+// ============================================================
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn()  { return request.auth != null; }
+    function profile()   { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function active()    { return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && profile().disabled != true; }
+    function isAdmin()   { return active() && profile().role == 'admin'; }
+    function lvl(s)      { return profile().get('sections', {}).get(s, null); }
+    function canRead(s)  { return active() && (profile().role == 'admin' || lvl(s) in ['view', 'edit', true]); }
+    function canWrite(s) { return active() && (profile().role == 'admin' || lvl(s) in ['edit', true]); }
+
+    // ---- Comptes ----
+    // Lecture : tout membre actif (annuaire, assignation des tâches) + soi-même.
+    // Écriture : admin uniquement (un membre ne peut pas s'octroyer de droits).
+    match /users/{uid} {
+      allow read: if active() || (signedIn() && request.auth.uid == uid);
+      allow write: if isAdmin();
+    }
+
+    // ---- Modules métier ----
+    // Le tableau de bord a besoin des projets / tâches / clients en lecture.
+    match /clients/{id}  { allow read: if canRead('clients') || canRead('dashboard') || canRead('invoices') || canRead('projects'); allow write: if canWrite('clients'); }
+    match /projects/{id} { allow read: if canRead('projects') || canRead('dashboard') || canRead('tasks') || canRead('invoices'); allow write: if canWrite('projects'); }
+    match /tasks/{id}    { allow read: if canRead('tasks') || canRead('dashboard') || canRead('projects') || canRead('team'); allow write: if canWrite('tasks'); }
+    match /invoices/{id} { allow read: if canRead('invoices') || canRead('clients'); allow write: if canWrite('invoices'); }
+    match /expenses/{id} { allow read: if canRead('expenses'); allow write: if canWrite('expenses'); }
+
+    // Tout le reste : refusé.
+    match /{document=**} { allow read, write: if false; }
+  }
+}

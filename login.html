@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VinX Labs — Connexion</title>
+<script>document.documentElement.dataset.theme=localStorage.getItem('vx-theme')||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark')</script>
+<link rel="stylesheet" href="assets/style.css">
+<style>
+  body{display:flex;align-items:center;justify-content:center;min-height:100vh;padding:24px}
+  .login{width:380px;max-width:100%}
+  .login .card{padding:32px 28px 26px}
+  .head{text-align:center;margin-bottom:22px}
+  .head .logo{width:44px;height:44px;font-size:20px;margin:0 auto 12px;border-radius:12px}
+  .head h1{margin:0;font-size:20px}
+  .head p{margin:4px 0 0;color:var(--muted);font-size:13px}
+  .field{margin-bottom:14px}
+  .err{color:var(--err);font-size:12.5px;min-height:18px;text-align:center;margin:4px 0 6px}
+  .login .btn{width:100%;justify-content:center;padding:10px}
+  .foot{text-align:center;color:var(--muted);font-size:12px;margin-top:14px}
+  .hint{background:var(--accent-soft);color:var(--accent);border-radius:var(--r);padding:9px 12px;font-size:12.5px;margin-bottom:16px;text-align:center}
+</style>
+</head>
+<body>
+<div class="login">
+  <div class="card">
+    <div class="head">
+      <div class="logo">V</div>
+      <h1>VinX Labs</h1>
+      <p>Espace de gestion interne</p>
+    </div>
+    <div class="hint" id="demo" hidden>Mode démo — connecte-toi avec <b>admin</b> / <b>admin</b></div>
+    <form id="f">
+      <div class="field"><label class="f" for="user">Nom d'utilisateur</label>
+        <input id="user" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="ton pseudo" autofocus></div>
+      <div class="field"><label class="f" for="pw">Mot de passe</label>
+        <input id="pw" type="password" autocomplete="current-password" placeholder="••••••••"></div>
+      <div class="err" id="err"></div>
+      <button class="btn primary" id="btn">Se connecter</button>
+    </form>
+    <div class="foot">Mot de passe oublié ? Contacte un administrateur.</div>
+  </div>
+</div>
+<script src="assets/config.js"></script>
+<script>
+  if ((window.VX_CONFIG.firebase||{}).apiKey) {
+    document.write('<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"><\/script>'
+      + '<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"><\/script>'
+      + '<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"><\/script>');
+  }
+</script>
+<script src="assets/seed.js"></script>
+<script src="assets/core.js"></script>
+<script>
+const ERR = {
+  'auth/user-disabled': 'Ce compte a été désactivé.',
+  'auth/user-not-found': 'Nom d\'utilisateur ou mot de passe incorrect.',
+  'auth/wrong-password': 'Nom d\'utilisateur ou mot de passe incorrect.',
+  'auth/invalid-credential': 'Nom d\'utilisateur ou mot de passe incorrect.',
+  'auth/too-many-requests': 'Trop de tentatives. Réessaie dans un instant.',
+  'auth/network-request-failed': 'Problème de connexion réseau.'
+};
+document.getElementById('demo').hidden = !VX.DEMO;
+VX.Auth.ready().then(s => { if (s) location.replace('index.html'); });
+document.getElementById('f').addEventListener('submit', async e => {
+  e.preventDefault();
+  const err = document.getElementById('err'), btn = document.getElementById('btn');
+  const u = document.getElementById('user').value, p = document.getElementById('pw').value;
+  if (!VX.Auth.normUser(u) || !p) { err.textContent = 'Renseigne ton nom d\'utilisateur et ton mot de passe.'; return; }
+  btn.disabled = true; btn.textContent = 'Connexion…'; err.textContent = '';
+  try { await VX.Auth.login(u, p); location.replace('index.html'); }
+  catch (x) { err.textContent = ERR[x && x.code] || (x && x.message) || 'Erreur de connexion.'; btn.disabled = false; btn.textContent = 'Se connecter'; document.getElementById('pw').value = ''; }
+});
+</script>
+</body>
+</html>
