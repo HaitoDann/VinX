@@ -1,7 +1,7 @@
 # VinX Labs — Outil de gestion interne
 
-Application web de gestion de l'entreprise : clients, projets, tâches, devis & factures,
-dépenses, équipe — avec un système de comptes et de droits par module repris d'**ARCHI** (PlaZma).
+Outil de pilotage du studio VinX Labs : un espace par projet (idées, retours, bugs, notes, versions),
+tâches, planning, finances — avec le système de comptes et de droits par module repris d'**ARCHI** (PlaZma).
 
 Site 100 % statique (GitHub Pages possible), backend **Firebase** (Auth + Firestore).
 
