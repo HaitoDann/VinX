@@ -1,0 +1,18 @@
+type;titre;statut;priorite;date;details;source;version;debut
+projet;Sat'each;en dev;haute;;Alternative locale et gratuite à Teetsh pour les profs des écoles : emploi du temps, cahier journal, fiches, séquences, programmation.;Tauri 2, React, TypeScript;0.4.1;
+version;0.4.1;;;;Couleur de l'interface au choix (11 couleurs, clair/sombre).;;0.4.1;
+version;0.4.0;;;;Dossiers par domaine, programmation par période, vacances auto, répétition type Excel, vue Semaine du journal, domaine Rituels, bilan coloré.;;0.4.0;
+tache;Choisir le modèle économique (gratuit prof / licence école);a faire;haute;08/01/2027;Aligner sur Nilo : gratuit pour un enseignant, payant pour école ou circonscription.;;;04/01/2027
+tache;Recruter 5 à 10 profs bêta-testeurs;a faire;haute;15/01/2027;Collègues, groupes Facebook d'enseignants, forums. Leur fournir l'installeur + lien de retour.;;;05/01/2027
+tache;Créer un lien de retours (formulaire);a faire;moyenne;10/01/2027;Formulaire simple : bug / idée / avis. Lien dans Réglages de l'app.;;;07/01/2027
+tache;Publier les installeurs sur Sateach-releases;a faire;haute;15/01/2027;Le repo de releases est vide : y mettre la 0.4.1 et vérifier l'auto-update.;;;11/01/2027
+tache;Signer l'application (Windows / macOS);a faire;moyenne;31/01/2027;Éviter les alertes SmartScreen / Gatekeeper qui font fuir les profs.;;;18/01/2027
+tache;Page Sat'each sur le site VinX Labs;a faire;moyenne;31/01/2027;Captures, comparatif Teetsh, bouton télécharger.;;;20/01/2027
+tache;Trier les retours bêta et planifier la 0.5;a faire;moyenne;14/02/2027;;;;01/02/2027
+tache;Communication rentrée des vacances de février;a faire;basse;28/02/2027;Blogs d'enseignants, groupes Facebook, Instagram profs.;;;15/02/2027
+idee;Licence établissement / circonscription;nouveau;moyenne;;Plusieurs postes, modèles de programmation partagés.;;;
+idee;Export / synchronisation entre ordinateurs;nouveau;basse;;Sauvegarde fichier ou dossier cloud (école + maison).;;;
+note;Positionnement;;;;"Sat'each = Teetsh en local et gratuit.
+- Pas de compte, données sur le poste du prof
+- Modèle papier familier (fiches, cahier journal)
+- Cible : profs des écoles, puis écoles entières";;;

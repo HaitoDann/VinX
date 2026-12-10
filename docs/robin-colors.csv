@@ -1,0 +1,18 @@
+type;titre;statut;priorite;date;details;source;version;debut
+projet;Robin's colors;en dev;moyenne;;Jeu de rythme / runner 2D : Robin change de couleur (bleu double saut, rouge dash) au rythme de la musique.;Phaser 3, Vite;0.1.0;
+version;0.1.0;;;;Tuto, niveaux 1, 2 et 7, éditeur de niveaux, touches configurables.;;0.1.0;
+tache;Polir le tutoriel;a faire;haute;22/01/2027;Introduire chaque mécanique une par une (saut, couleur, dash, glissade).;;;11/01/2027
+tache;Niveau 3;a faire;haute;05/02/2027;Difficulté entre First_Light (150 BPM) et le niveau 2.;;;25/01/2027
+tache;Niveau 4;a faire;moyenne;19/02/2027;;;;08/02/2027
+tache;Niveau 5;a faire;moyenne;05/03/2027;Le niveau 7 (Hollow_Circuit, très dur) reste en bonus.;;;22/02/2027
+tache;Vérifier les droits des musiques;a faire;haute;31/01/2027;Licence claire pour chaque morceau avant toute diffusion publique.;;;11/01/2027
+tache;Menu, réglages et écran de fin;a faire;moyenne;12/03/2027;;;;08/03/2027
+tache;Playtest avec 5 joueurs;a faire;haute;19/03/2027;Noter où ils meurent et ce qui frustre.;;;15/03/2027
+tache;GIF / trailer de 30 s;a faire;moyenne;26/03/2027;;;;22/03/2027
+tache;Page itch.io + démo 5 niveaux;a faire;haute;31/03/2027;Build web Vite, gratuite, lien de retours.;;;27/03/2027
+idee;Sortie Steam si bons retours;nouveau;moyenne;;Page Steam + wishlist après la démo itch.io.;;;
+idee;Rendre l'éditeur de niveaux public;nouveau;basse;;Niveaux de la communauté.;;;
+note;Niveaux;;;;"- tuto
+- level1 First_Light : 150 BPM, 4 actes, 3 checkpoints
+- level2
+- level7 Hollow_Circuit : 178,18 BPM, très dur";;;
