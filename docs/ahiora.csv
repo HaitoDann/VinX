@@ -1,0 +1,31 @@
+type;titre;statut;priorite;date;details;source;version;debut
+projet;Ahiora;en pause;basse;;Une monnaie, et seulement une monnaie : équitable à la naissance, finalité immédiate, frais prévisibles, personne ne peut la geler.;Rust, BFT type Tendermint, RandomX, BLAKE3, ed25519;0.1;
+note;Esprit du projet;;;;"Projet de très long terme, sans date limite.
+- On avance quand l'envie et le temps sont là, jamais au détriment de Nilo, Sat'each ou Robin's colors
+- Une étape à la fois, dans l'ordre du chemin (VISION.md)
+- Ne rien précipiter : une monnaie se lance une seule fois, sécurité et conformité d'abord
+- Rien n'est déployé, aucune pièce n'existe : aucune pression extérieure
+- Toutes les tâches sont sans date : en choisir une seule quand tu as un créneau libre";;;
+note;Le chemin (VISION.md);;;;"1. Consolider le protocole
+2. Portefeuille mobile
+3. Ouverture publique (FR + EN)
+4. Testnet ouvert et incitatif, au moins 6 mois, prime aux bugs
+5. Réseau principal + livre blanc MiCA, puis la frappe
+6. Après le lancement : paiements HTLC (échanges atomiques)";;;
+tache;Étape 1 · Émission comptée en temps : relire et finaliser;a faire;basse;;Consolider le protocole.;;;
+tache;Étape 1 · Vote pondéré par le stake et bascule PoS : simulations;a faire;basse;;SPEC 4.1 à 4.4, ADR 0005 et 0009.;;;
+tache;Étape 1 · Spécification formelle du consensus;a faire;basse;;Rédiger l'algorithme publié, invariants de sûreté et de vivacité.;;;
+tache;Étape 1 · Exercices de panne sur le testnet local;a faire;basse;;Dérouler docs/EXERCICES-DE-PANNE.md et noter ce qui casse.;;;
+tache;Étape 1 · Testnet entre amis;a faire;basse;;docs/TESTNET-AMIS.md : quelques machines, quelques semaines.;;;
+tache;Étape 1 · Trancher les questions ouvertes de la SPEC;a faire;basse;;Validateurs d'amorçage, difficulté initiale, cible de parts.;;;
+tache;Étape 2 · Maquette du portefeuille mobile;a faire;basse;;Envoi, réception par QR code, minage en un clic.;;;
+tache;Étape 2 · Portefeuille mobile : première version;a faire;basse;;;;;
+tache;Étape 3 · Documentation en anglais;a faire;basse;;README, VISION, SPEC.;;;
+tache;Étape 3 · Ouvrir le dépôt publiquement;a faire;basse;;Licence, CONTRIBUTING, SECURITY, modèles de tickets.;;;
+tache;Étape 4 · Préparer le testnet public et la prime aux bugs;a faire;basse;;Règles de la prime, nœuds d'amorçage, explorateur public.;;;
+tache;Étape 4 · Faire tourner le testnet au moins 6 mois;a faire;basse;;;;;
+tache;Étape 5 · Audit de sécurité externe;a faire;basse;;Consensus, cryptographie, keystore.;;;
+tache;Étape 5 · Livre blanc conforme à MiCA (avec un conseil juridique);a faire;basse;;Indispensable avant tout lancement en Europe.;;;
+tache;Étape 5 · Lancement du réseau principal et ouverture de la frappe;a faire;basse;;;;;
+idee;Après le lancement : échanges atomiques (HTLC);nouveau;basse;;;;;
+idee;Ahiora comme moyen de paiement des logiciels VinX Labs;nouveau;basse;;Ex. licence Nilo payable en AHIO, une fois le réseau lancé.;;;
