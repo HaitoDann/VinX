@@ -180,7 +180,7 @@
 
   // ======================= IMPORT CSV / EXPORT RÉCAP =======================
   // Format CSV (séparateur ; ou ,) — une ligne par élément, colonne « type » :
-  //   projet | tache | idee | retour | bug | note | version | creneau
+  //   projet | tache | idee | retour | bug | note | version | creneau | reprise
   const CSV_COLS = ['type', 'titre', 'statut', 'priorite', 'date', 'details', 'source', 'version', 'debut'];
   const CSV_TEMPLATE = [
     'type;titre;statut;priorite;date;details;source;version;debut',
@@ -223,7 +223,7 @@
     const dl = (name, txt, type) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + txt], { type: type || 'text/csv' })); a.download = name; a.click(); };
     modal({
       title: 'Importer un projet (CSV)', width: 640,
-      body: '<p class="dim" style="margin-top:0;font-size:13px">Une ligne par élément, colonne <b>type</b> : <span class="mono">projet, tache, idee, retour, bug, note, version, creneau</span>. Colonnes : <span class="mono">' + CSV_COLS.join(' ; ') + '</span>. <span class="mono">date</span> = échéance, <span class="mono">debut</span> = début (facultatif, pour le Gantt). Dates en <span class="mono">AAAA-MM-JJ</span> ou <span class="mono">JJ/MM/AAAA</span>. Si un projet du même nom existe, les éléments y sont ajoutés.</p>' +
+      body: '<p class="dim" style="margin-top:0;font-size:13px">Une ligne par élément, colonne <b>type</b> : <span class="mono">projet, tache, idee, retour, bug, note, version, creneau, reprise</span>. Colonnes : <span class="mono">' + CSV_COLS.join(' ; ') + '</span>. <span class="mono">date</span> = échéance, <span class="mono">debut</span> = début (facultatif, pour le Gantt). Dates en <span class="mono">AAAA-MM-JJ</span> ou <span class="mono">JJ/MM/AAAA</span>. <span class="mono">reprise</span> : titre = prochaine action, details = où j\'en suis, source = ce qui bloque. Si un projet du même nom existe, les éléments y sont ajoutés.</p>' +
         '<button class="btn sm" id="tpl">' + ic('download') + 'Télécharger le modèle</button>' +
         '<div style="margin-top:14px"><label class="f">Projet cible</label><select id="tg"><option value="">Selon la ligne « projet » du fichier</option>' + D.products.map(p => '<option value="' + esc(p.id) + '"' + (p.id === targetId ? ' selected' : '') + '>' + esc(p.name) + '</option>').join('') + '</select></div>' +
         '<div style="margin-top:12px"><label class="f">Fichier CSV</label><input type="file" id="fi" accept=".csv,text/csv"></div><div id="pv" style="margin-top:14px"></div>',
@@ -257,6 +257,7 @@
               else if (t === 'idee' || t === 'retour' || t === 'bug') await Store.save('items', { productId: pid, kind: t === 'idee' ? 'idea' : t === 'retour' ? 'feedback' : 'bug', title: r.titre, status: mapItemSt(r.statut), priority: mapPrio(r.priorite), body: r.details, source: r.source });
               else if (t === 'note') await Store.save('notes', { productId: pid, title: r.titre, content: r.details });
               else if (t === 'version') await Store.save('releases', { productId: pid, version: r.titre || r.version, date: mapDate(r.date), notes: r.details });
+              else if (t === 'reprise') { const cur = byId(D.products, pid) || p; await Store.save('products', Object.assign({}, cur, { resume: { next: r.titre, where: r.details, at: Date.now() }, blocker: r.source || '', lastSession: Date.now() })); }
               else if (t === 'creneau' || t === 'evenement') { const [s, e2] = String(r.details || '').split('-'); await Store.save('events', { productId: pid, title: r.titre, date: mapDate(r.date) || today(), start: (s || '').trim(), end: (e2 || '').trim() }); }
               else continue;
               n++;
@@ -353,8 +354,12 @@
       const open = D.tasks.filter(t => t.status !== 'done');
       const prio = { haute: 0, normale: 1, basse: 2 };
       const byP = (a, b) => (a.status === 'doing' ? -1 : 0) - (b.status === 'doing' ? -1 : 0) || (prio[a.priority] ?? 1) - (prio[b.priority] ?? 1);
-      const late = open.filter(t => t.due && t.due < t0).sort(byP);
-      const todayT = open.filter(t => !late.includes(t) && (t.status === 'doing' || t.due === t0)).sort(byP);
+      const fp = focusPid(), inF = t => !fp || !t.productId || t.productId === fp;
+      const late = open.filter(t => t.due && t.due < t0 && !isSleeping(t.productId) && inF(t)).sort(byP);
+      const todayT = open.filter(t => !late.includes(t) && inF(t) && (t.status === 'doing' || t.due === t0)).sort(byP);
+      const fProd = fp && prod(fp);
+      const fTasks = fProd ? open.filter(t => t.productId === fp && !late.includes(t) && !todayT.includes(t)).sort((a, b) => (a.due || '9').localeCompare(b.due || '9') || byP(a, b)) : [];
+      ghRefresh();
       const doneToday = D.tasks.filter(t => t.status === 'done' && t.doneAt && new Date(t.doneAt).toDateString() === new Date().toDateString());
       const evOf = d => D.events.filter(e => e.date === d).sort((a, b) => (a.start || '').localeCompare(b.start || ''));
       const evRow = e => '<div class="ev-row" data-e="' + esc(e.id) + '"><span class="ev-time">' + esc(e.start || 'journée') + (e.end ? '<small>' + esc(e.end) + '</small>' : '') + '</span><div class="grow"><b>' + esc(e.title) + '</b>' + (e.productId ? '<div class="meta">' + esc(prodName(e.productId)) + '</div>' : '') + '</div>' + (e.remind ? '<span class="due">' + ic('bell') + esc(e.remind.slice(11)) + '</span>' : '') + '</div>';
@@ -362,7 +367,7 @@
       const total = late.length + todayT.length + doneToday.length, pct = total ? Math.round(doneToday.length / total * 100) : 0;
       // semaine
       const days = [1, 2, 3, 4, 5, 6].map(isoIn);
-      const week = days.map(d => [d, open.filter(t => t.due === d && t.status !== 'doing').sort(byP), evOf(d)]);
+      const week = days.map(d => [d, open.filter(t => t.due === d && t.status !== 'doing' && inF(t)).sort(byP), evOf(d)]);
       const weekN = week.reduce((n, w) => n + w[1].length + w[2].length, 0);
       const dayName = d => d === isoIn(1) ? 'Demain' : new Date(d + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'short' });
       // rappels
@@ -373,7 +378,14 @@
       const bugs = D.items.filter(i => i.kind === 'bug' && i.status !== 'fait' && i.status !== 'rejeté');
       const inbox = D.items.filter(i => i.status === 'nouveau').sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
       const notif = 'Notification' in window ? Notification.permission : 'unsupported';
-      v.innerHTML =
+      const focusBlock = fProd
+        ? '<div class="card focus-card" style="--pc:' + esc(fProd.color || '#10de8c') + '"><div class="fc-hd">' + pico(fProd, 40) + '<div class="grow"><div class="muted" style="font-size:12px;text-transform:uppercase;letter-spacing:.06em">Focus du jour</div><h2 style="margin:0">' + esc(fProd.name) + '</h2></div>' +
+            '<button class="btn" id="fcClaude" title="Copier le contexte pour Claude Code">' + ic('chat') + 'Contexte Claude</button><button class="btn" id="fcBlk">' + (fProd.blocker ? 'Débloquer' : 'Bloqué ?') + '</button><button class="btn primary" id="fcStop">Je m\'arrête</button><button class="icon-btn" id="fcOff" title="Quitter le focus">' + ic('x') + '</button></div>' +
+            '<div class="grid cols-2" style="gap:16px;margin-top:14px"><div>' + resumeHTML(fProd) + '</div><div>' + finishHTML(fProd) + '</div></div>' +
+            (fTasks.length ? '<div class="group-h" style="margin-top:14px">Les autres tâches du projet <span class="num">' + fTasks.length + '</span></div><div class="list-card">' + fTasks.slice(0, 8).map(t => taskRowHTML(t, { W, productId: fp })).join('') + '</div>' : '') +
+            captureHTML(fp) + '</div>'
+        : '<div class="card pick-card"><div class="sec-h"><h3>' + ic('sun') + 'Sur quoi tu te concentres aujourd\'hui ?</h3><span class="muted">un projet, une journée</span></div>' + rotationHTML(true) + '</div>';
+      v.innerHTML = focusBlock +
         '<div class="hero card">' +
           '<div class="ring" style="--p:' + pct + '"><b>' + doneToday.length + '/' + total + '</b><span>du jour</span></div>' +
           '<div class="grow"><h2>' + (total === 0 ? 'Journée libre ✨' : pct === 100 ? 'Tout est fait, bravo 🎉' : late.length ? late.length + ' en retard, ' + todayT.length + ' prévue(s) aujourd\'hui' : todayT.length + ' tâche(s) au programme') + '</h2>' +
@@ -395,11 +407,18 @@
             '<div class="card"><div class="sec-h"><h3>' + ic('bell') + 'Rappels</h3>' + (notif === 'default' ? '<button class="btn sm" id="notifOn">Activer les notifications</button>' : notif === 'denied' ? '<span class="muted" title="Autorise-les dans les réglages du navigateur">notifs bloquées</span>' : '') + '</div>' +
               (W ? '<div class="rem-add"><input id="rt" placeholder="Me rappeler de…" autocomplete="off"><input id="rw" type="datetime-local" value="' + esc(defaultRemind()) + '"><button class="btn primary sm" id="ra">' + ic('plus') + '</button></div>' : '') +
               '<div class="rems">' + fired.map(r => remRow(r, true)).join('') + next.map(r => remRow(r, false)).join('') + (rem.length ? '' : '<div class="muted" style="font-size:13px">Aucun rappel. Ajoute-en un ici ou dans une tâche / un créneau (champ « Rappel »).</div>') + '</div></div>' +
+            (fProd ? '<div class="card"><div class="sec-h"><h3>Rotation</h3><span class="muted">dernière session</span></div>' + rotationHTML(true) + '</div>' : '') +
             '<div class="card"><div class="sec-h"><h3>À trier</h3><span class="muted">idées, retours, bugs</span></div><div class="list">' + (inbox.length ? inbox.slice(0, 6).map(i => '<div class="it" data-ib="' + esc(i.id) + '"><span class="muted">' + ic(ITEM_KINDS[i.kind][1]) + '</span><div class="grow" style="min-width:0"><b style="font-size:13px">' + esc(i.title) + '</b><div class="muted" style="font-size:12px">' + esc(prodName(i.productId)) + (i.source ? ' · ' + esc(i.source) : '') + '</div></div>' + (Auth.canWrite('products') ? '<button class="icon-btn" data-keep title="Retenir">' + ic('ok') + '</button><button class="icon-btn" data-drop title="Rejeter">' + ic('x') + '</button>' : '') + '</div>').join('') : '<div class="muted" style="font-size:13px">Boîte vide. 👌</div>') + '</div></div>' +
           '</div>' +
         '</div>' +
         '<div class="sec-h" style="margin-top:26px"><h3>Projets</h3><a href="#/products" class="muted">Tous →</a></div><div class="grid prods">' + D.products.filter(p => p.status !== 'abandonné').map(prodCard).join('') + '</div>';
-      bindProdCards(v); bindTaskRows(v, W); bindRemRows(v);
+      bindProdCards(v); bindTaskRows(v, W); bindRemRows(v); bindRotation(v); bindCapture(v);
+      if (fProd) {
+        v.querySelector('#fcStop').onclick = () => stopModal(fp);
+        v.querySelector('#fcBlk').onclick = () => blockModal(fp);
+        v.querySelector('#fcOff').onclick = () => setFocus(null);
+        v.querySelector('#fcClaude').onclick = () => copyClaude(fp);
+      }
       v.querySelectorAll('.ev-row[data-e]').forEach(r => r.onclick = () => { const x = byId(D.events, r.dataset.e); if (x) editModal({ col: 'events', title: x.title, fields: evF(), doc: x, required: 'title', section: 'planning' }); });
       const ml = v.querySelector('#mvLate'); if (ml) ml.onclick = () => safe(() => Promise.all(late.map(t => Store.save('tasks', Object.assign({}, t, { due: t0 })))), 'Reporté à aujourd\'hui');
       const no = v.querySelector('#notifOn'); if (no) no.onclick = () => Notification.requestPermission().then(() => draw());
@@ -426,6 +445,171 @@
       });
     }
   };
+
+  // ---------- Focus du jour, reprise, rotation (v1.7) ----------
+  const SLEEP = ['en pause', 'idée', 'abandonné'];
+  const isSleeping = pid => { const p = prod(pid); return !!p && SLEEP.includes(p.status); };
+  const FKEY = () => 'vx-focus-' + (Auth.me && Auth.me.username);
+  function focusPid() { try { const f = JSON.parse(localStorage.getItem(FKEY()) || 'null'); return f && f.date === today() && prod(f.pid) ? f.pid : null; } catch (e) { return null; } }
+  function setFocus(pid) {
+    if (!pid) localStorage.removeItem(FKEY());
+    else { localStorage.setItem(FKEY(), JSON.stringify({ date: today(), pid })); const p = prod(pid); if (p && Auth.canWrite('products')) Store.save('products', Object.assign({}, p, { lastSession: Date.now() })).catch(() => {}); }
+    location.hash = '#/dashboard'; draw();
+  }
+  function lastTouch(p) {
+    const ts = [p.lastSession || 0, p.resume && p.resume.at || 0, p.ghPush || 0].concat(D.tasks.filter(t => t.productId === p.id && t.doneAt).map(t => t.doneAt));
+    return Math.max.apply(null, ts);
+  }
+  function agoTxt(ms) {
+    if (!ms) return 'jamais';
+    const d = Math.floor((Date.now() - ms) / 864e5);
+    return d <= 0 ? 'aujourd\'hui' : d === 1 ? 'hier' : d < 30 ? 'il y a ' + d + ' j' : 'il y a ' + Math.round(d / 30) + ' mois';
+  }
+  function goalProgress(p) {
+    const all = D.tasks.filter(t => t.productId === p.id), g = all.filter(t => t.goal === 'oui'), L = g.length ? g : all;
+    const dn = L.filter(t => t.status === 'done').length;
+    return { done: dn, total: L.length, pct: L.length ? Math.round(dn / L.length * 100) : 0, scoped: !!g.length };
+  }
+  function projState(p) {
+    if (p.blocker) return ['bloqué', 'warn'];
+    if (SLEEP.includes(p.status)) return ['en sommeil', ''];
+    return ['actif', 'ok'];
+  }
+  function resumeHTML(p) {
+    const r = p.resume || {};
+    if (!p.blocker && !r.where && !r.next) return '<div class="muted" style="font-size:13px">Pas encore de note de reprise. Clique « Je m\'arrête » en fin de session.</div>';
+    return '<div class="resume">' +
+      (p.blocker ? '<div class="rs blk"><span>Bloqué par</span><b>' + esc(p.blocker) + '</b></div>' : '') +
+      (r.next ? '<div class="rs nx"><span>Prochaine action</span><b>' + esc(r.next) + '</b></div>' : '') +
+      (r.where ? '<div class="rs"><span>Où j\'en étais</span><div>' + esc(r.where).replace(/\n/g, '<br>') + '</div></div>' : '') +
+      (r.at ? '<div class="muted" style="font-size:11.5px">Note du ' + new Date(r.at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) + '</div>' : '') + '</div>';
+  }
+  function finishHTML(p) {
+    const g = goalProgress(p);
+    return '<div class="finish"><div class="fl"><span class="muted">Ligne d\'arrivée</span><b>' + esc(p.finish || 'À définir — « Modifier le projet »') + '</b></div>' +
+      (g.total ? '<div class="bar"><i style="width:' + g.pct + '%"></i></div><div class="muted" style="font-size:12px">' + g.done + '/' + g.total + ' tâches ' + (g.scoped ? 'du jalon' : 'du projet') + ' · ' + g.pct + ' %</div>' : '') + '</div>';
+  }
+  // « Je m'arrête » : note de reprise en 3 champs
+  function stopModal(pid, after) {
+    const p = prod(pid); if (!p) return;
+    const r = p.resume || {};
+    modal({
+      title: 'Je m\'arrête sur ' + p.name,
+      body: '<p class="dim" style="margin-top:0;font-size:13px">2 minutes pour que la prochaine reprise soit facile.</p>' +
+        '<div class="form">' + field({ k: 'where', l: 'Où j\'en suis', type: 'textarea', full: true }, r.where || '') +
+        field({ k: 'next', l: 'Prochaine action (la toute première chose au retour)', full: true }, r.next || '') +
+        field({ k: 'block', l: 'Ce qui bloque (vide si rien)', full: true }, p.blocker || '') + '</div>',
+      foot: '<button class="btn" data-c>Annuler</button><button class="btn primary" data-ok>Enregistrer</button>',
+      onMount(m, close) {
+        m.querySelector('[data-c]').onclick = close;
+        m.querySelector('[data-ok]').onclick = async () => {
+          const where = m.querySelector('#f_where').value.trim(), next = m.querySelector('#f_next').value.trim(), block = m.querySelector('#f_block').value.trim();
+          const ok = await safe(async () => {
+            await Store.save('products', Object.assign({}, p, { resume: { where, next, at: Date.now() }, blocker: block, lastSession: Date.now() }));
+            if (next && !D.tasks.some(t => t.productId === pid && t.status !== 'done' && t.title === next)) await Store.save('tasks', { title: next, productId: pid, status: 'todo', priority: 'haute', assignee: Auth.me.username, notes: 'Prochaine action (note de reprise)' });
+            if (block && block !== p.blocker) await Store.save('tasks', { title: 'Débloquer : ' + block, productId: pid, status: 'todo', priority: 'haute', assignee: Auth.me.username });
+          }, 'Note de reprise enregistrée');
+          if (ok) { close(); if (after) after(); }
+        };
+      }
+    });
+  }
+  function blockModal(pid) {
+    const p = prod(pid); if (!p) return;
+    modal({
+      title: p.blocker ? 'Débloquer ' + p.name : 'Marquer ' + p.name + ' comme bloqué',
+      body: '<div class="form">' + field({ k: 'bt', l: 'Qu\'est-ce qui bloque, précisément ?', full: true }, p.blocker || '') + '</div><p class="dim" style="font-size:13px">Le blocage devient la première tâche au retour. Vide le champ pour débloquer.</p>',
+      foot: '<button class="btn" data-c>Annuler</button><button class="btn primary" data-ok>Enregistrer</button>',
+      onMount(m, close) {
+        m.querySelector('[data-c]').onclick = close;
+        m.querySelector('[data-ok]').onclick = async () => {
+          const b = m.querySelector('#f_bt').value.trim();
+          const ok = await safe(async () => {
+            await Store.save('products', Object.assign({}, p, { blocker: b }));
+            if (b && b !== p.blocker) await Store.save('tasks', { title: 'Débloquer : ' + b, productId: pid, status: 'todo', priority: 'haute', assignee: Auth.me.username });
+          }, b ? 'Bloqué — tu peux changer de projet sans culpabiliser' : 'Débloqué');
+          if (ok) close();
+        };
+      }
+    });
+  }
+  function rotationHTML(compact) {
+    const ps = D.products.filter(p => p.status !== 'abandonné').map(p => ({ p, last: lastTouch(p), st: projState(p) }))
+      .sort((a, b) => (a.st[0] === 'en sommeil') - (b.st[0] === 'en sommeil') || a.last - b.last);
+    const fp = focusPid();
+    return '<div class="rot">' + ps.map(({ p, last, st }) => '<div class="rot-row' + (fp === p.id ? ' on' : '') + '" data-rp="' + esc(p.id) + '">' + pico(p, 26) +
+      '<div class="grow" style="min-width:0"><b>' + esc(p.name) + '</b><div class="meta">' + esc(agoTxt(last)) + (p.resume && p.resume.next ? ' · ➜ ' + esc(p.resume.next) : '') + '</div></div>' +
+      '<span class="tag ' + st[1] + '">' + st[0] + '</span>' +
+      (compact ? '' : '<button class="btn sm ghost" data-blk>' + (p.blocker ? 'Débloquer' : 'Bloqué ?') + '</button>') +
+      '<button class="btn sm" data-fx>' + (fp === p.id ? 'En focus' : 'Focus') + '</button></div>').join('') + '</div>';
+  }
+  function bindRotation(host) {
+    host.querySelectorAll('[data-rp]').forEach(r => {
+      const pid = r.dataset.rp;
+      r.onclick = () => { location.hash = '#/products/' + pid; };
+      const f = r.querySelector('[data-fx]'); if (f) f.onclick = e => { e.stopPropagation(); setFocus(pid); };
+      const b = r.querySelector('[data-blk]'); if (b) b.onclick = e => { e.stopPropagation(); blockModal(pid); };
+    });
+  }
+  // Petite capture d'idée sans quitter son tunnel
+  function captureHTML(fp) {
+    return '<div class="capture"><input id="cpT" placeholder="Une idée pour un autre projet ? Note-la et reste concentré…" autocomplete="off"><select id="cpP">' +
+      D.products.filter(p => p.id !== fp).map(p => '<option value="' + esc(p.id) + '">' + esc(p.name) + '</option>').join('') + (fp ? '<option value="' + esc(fp) + '">' + esc(prodName(fp)) + '</option>' : '') + '</select></div>';
+  }
+  function bindCapture(v) {
+    const i = v.querySelector('#cpT'); if (!i) return;
+    i.onkeydown = e => {
+      if (e.key !== 'Enter' || !i.value.trim()) return;
+      const title = i.value.trim(), pid = v.querySelector('#cpP').value; i.value = '';
+      safe(() => Store.save('items', { productId: pid, kind: 'idea', title, status: 'nouveau', priority: 'normale', source: 'capture focus' }), 'Idée rangée dans « ' + prodName(pid) + ' » — retour au focus');
+    };
+  }
+  // Contexte à coller dans Claude Code
+  function claudeContext(p) {
+    const r = p.resume || {}, g = goalProgress(p);
+    const open = D.tasks.filter(t => t.productId === p.id && t.status !== 'done').sort((a, b) => ({ haute: 0, normale: 1, basse: 2 }[a.priority] ?? 1) - ({ haute: 0, normale: 1, basse: 2 }[b.priority] ?? 1));
+    const ideas = D.items.filter(i => i.productId === p.id && i.status !== 'fait' && i.status !== 'rejeté');
+    return ['# Contexte VinX — ' + p.name, '',
+      'Je reprends ce projet après une pause (je fonctionne en sessions de focus profond, un projet à la fois).',
+      'Aide-moi à me remettre dedans vite, puis à avancer sur la prochaine action.', '',
+      '- Statut : ' + (p.status || '—') + (p.version ? ' · v' + p.version : ''),
+      '- Ligne d\'arrivée : ' + (p.finish || 'à définir') + (g.total ? ' (' + g.done + '/' + g.total + ' tâches)' : ''),
+      p.blocker ? '- BLOQUÉ PAR : ' + p.blocker : '',
+      r.next ? '- Prochaine action : ' + r.next : '',
+      r.where ? '- Où j\'en étais : ' + r.where.replace(/\n/g, ' / ') : '', '',
+      '## Tâches ouvertes', open.map(t => '- [' + (t.priority || 'normale') + '] ' + t.title + (t.due ? ' (échéance ' + t.due + ')' : '')).join('\n') || '- aucune', '',
+      ideas.length ? '## Idées / retours / bugs\n' + ideas.slice(0, 15).map(i => '- (' + i.kind + ') ' + i.title).join('\n') + '\n' : '',
+      '## En fin de session',
+      'Donne-moi un bloc CSV VinX (séparateur ;, colonnes type;titre;statut;priorite;date;details;source;version;debut) avec :',
+      '- une ligne `projet;' + p.name + ';;;;;;;` en premier,',
+      '- une ligne `reprise;<prochaine action>;;;;<où j\'en suis>;<ce qui bloque>;;` ,',
+      '- les nouvelles tâches (`tache`) et idées (`idee`) apparues pendant la session.'
+    ].filter(x => x !== '').join('\n');
+  }
+  function copyClaude(pid) {
+    const p = prod(pid); if (!p) return;
+    const txt = claudeContext(p);
+    (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Contexte copié — colle-le dans Claude Code'), () => {
+      modal({ title: 'Contexte pour Claude', body: '<textarea style="width:100%;min-height:320px" class="mono">' + esc(txt) + '</textarea>' });
+    });
+  }
+  // Dernier push GitHub (dépôts publics, sans jeton) — sert à la vue Rotation
+  const GH_SEEN = {};
+  function ghRefresh() {
+    D.products.forEach(p => {
+      const m = String(p.repo || '').match(/github\.com\/([^/\s]+)\/([^/\s#?]+)/i);
+      if (!m || GH_SEEN[p.id]) return;
+      GH_SEEN[p.id] = 1;
+      const k = 'vx-gh-' + m[1] + '/' + m[2];
+      const c = JSON.parse(localStorage.getItem(k) || 'null');
+      if (c && Date.now() - c.t < 6 * 3600e3) { p.ghPush = c.v; return; }
+      fetch('https://api.github.com/repos/' + m[1] + '/' + m[2].replace(/\.git$/, '')).then(r => r.ok ? r.json() : null).then(j => {
+        if (!j || !j.pushed_at) return;
+        const v = Date.parse(j.pushed_at); localStorage.setItem(k, JSON.stringify({ t: Date.now(), v }));
+        p.ghPush = v; if (current.section === 'dashboard') draw();
+      }).catch(() => {});
+    });
+  }
 
   // ---------- Rappels ----------
   const pad = n => String(n).padStart(2, '0');
@@ -505,6 +689,7 @@
     { k: 'status', l: 'Statut', type: 'select', opts: ['idée', 'en dev', 'publié', 'en pause', 'abandonné'], def: 'idée' },
     { k: 'version', l: 'Version actuelle' }, { k: 'color', l: 'Couleur', type: 'color', def: '#10de8c' },
     { k: 'stack', l: 'Technos' }, { k: 'price', l: 'Prix licence (€)', type: 'number', step: '0.01' },
+    { k: 'finish', l: 'Ligne d\'arrivée (prochain jalon « fini »)', full: true },
     { k: 'model', l: 'Modèle économique', full: true },
     { k: 'repo', l: 'Dépôt (URL)' }, { k: 'site', l: 'Site / page (URL)' }
   ];
@@ -519,8 +704,8 @@
     },
     render(v, params) {
       if (params[0]) return renderSpace(v, params[0], params[1] || 'overview');
-      v.innerHTML = D.products.length ? '<div class="grid prods">' + D.products.map(prodCard).join('') + '</div>' : '<div class="card empty">Aucun projet. Crée le premier !</div>';
-      bindProdCards(v);
+      v.innerHTML = D.products.length ? '<div class="card" style="margin-bottom:18px"><div class="sec-h"><h3>Rotation</h3><span class="muted">tu avances par vagues : du plus ancien au plus récent</span></div>' + rotationHTML(false) + '</div><div class="grid prods">' + D.products.map(prodCard).join('') + '</div>' : '<div class="card empty">Aucun projet. Crée le premier !</div>';
+      bindProdCards(v); bindRotation(v);
     }
   };
   const TABS = [['overview', 'Aperçu'], ['tasks', 'Tâches'], ['ideas', 'Idées & retours'], ['bugs', 'Bugs'], ['notes', 'Notes'], ['releases', 'Versions']];
@@ -551,7 +736,8 @@
     const rev = sum(D.revenues.filter(r => r.productId === id), r => r.amount);
     const last = D.releases.filter(r => r.productId === id).sort((a, b) => (b.date || '').localeCompare(a.date || ''))[0];
     const link = (u, l) => u ? '<a href="' + esc(/^https?:\/\//.test(u) ? u : 'https://' + u) + '" target="_blank" rel="noopener" style="color:var(--accent)">' + l + '</a>' : '';
-    t.innerHTML = '<div class="grid cols-2"><div class="card"><h3>Fiche</h3><div class="list">' +
+    t.innerHTML = '<div class="card focus-card" style="--pc:' + esc(p.color || '#10de8c') + ';margin-bottom:16px"><div class="fc-hd"><h3 class="grow" style="margin:0">Reprise</h3>' + (W ? '<button class="btn" id="spClaude">' + ic('chat') + 'Contexte Claude</button><button class="btn" id="spBlk">' + (p.blocker ? 'Débloquer' : 'Bloqué ?') + '</button><button class="btn" id="spStop">Je m\'arrête</button>' : '') + '<button class="btn primary" id="spFocus">' + (focusPid() === id ? 'En focus' : 'Focus aujourd\'hui') + '</button></div><div class="grid cols-2" style="gap:16px;margin-top:12px"><div>' + resumeHTML(p) + '</div><div>' + finishHTML(p) + '</div></div></div>' +
+      '<div class="grid cols-2"><div class="card"><h3>Fiche</h3><div class="list">' +
       [['Pitch', esc(p.pitch || '—')], ['Technos', esc(p.stack || '—')], ['Modèle', esc(p.model || '—')], ['Prix licence', p.price ? money(p.price) : '—'], ['Version', p.version ? 'v' + esc(p.version) : '—'], ['Liens', [link(p.repo, 'Dépôt'), link(p.site, 'Site')].filter(Boolean).join(' · ') || '—']]
         .map(([k, val]) => '<div class="it"><span class="muted" style="width:110px;font-size:12.5px">' + k + '</span><div class="grow">' + val + '</div></div>').join('') + '</div></div>' +
       '<div style="display:grid;gap:16px;align-content:start">' +
@@ -559,6 +745,10 @@
         (Auth.canRead('finances') ? '<div class="card kpi"><div class="l">Revenus cumulés</div><div class="v">' + money(rev, false) + '</div><div class="d">' + D.revenues.filter(r => r.productId === id).length + ' ventes</div></div>' : '') +
         '<div class="card"><h3>Dernière version</h3>' + (last ? '<b class="mono">v' + esc(last.version) + '</b> <span class="muted">· ' + fdate(last.date) + '</span><div class="md dim" style="font-size:13px">' + md(last.notes) + '</div>' : '<div class="muted">Aucune version publiée.</div>') + '</div>' +
       '</div></div>';
+    t.querySelector('#spFocus').onclick = () => setFocus(id);
+    const sc = t.querySelector('#spClaude'); if (sc) sc.onclick = () => copyClaude(id);
+    const sb = t.querySelector('#spBlk'); if (sb) sb.onclick = () => blockModal(id);
+    const ss = t.querySelector('#spStop'); if (ss) ss.onclick = () => stopModal(id);
   }
 
   // ---------- Tâches (liste simple « au feeling ») ----------
@@ -570,6 +760,7 @@
     { k: 'start', l: 'Début (pour le Gantt)', type: 'date' }, { k: 'due', l: 'Échéance', type: 'date' },
     { k: 'remind', l: 'Rappel', type: 'datetime-local' },
     { k: 'assignee', l: 'Pour qui', type: 'select', opts: [['', '—']].concat(D.users.map(u => [u.username, u.name])), def: Auth.me.username },
+    { k: 'goal', l: 'Compte pour la ligne d\'arrivée', type: 'select', opts: [['', 'non'], ['oui', 'oui']] },
     { k: 'notes', l: 'Notes', type: 'textarea', full: true }
   ];
   // ---------- Kanban ----------
@@ -690,7 +881,7 @@
       '<div class="grow"><div class="ttl">' + esc(t.title) + (t.status === 'doing' ? ' <span class="pill-doing">en cours</span>' : '') + '</div>' + (t.notes ? '<div class="meta">' + esc(t.notes.split('\n')[0].slice(0, 100)) + '</div>' : '') + '</div>' +
       (!opts.productId && p ? '<span class="pchip">' + pico(p, 16) + esc(p.name) + '</span>' : '') +
       (t.remind && !done ? '<span class="due rem-tag" title="Rappel ' + esc(fmtRemind(t.remind)) + '">' + ic('bell') + esc(t.remind.slice(11, 16)) + '</span>' : '') +
-      dueLabel(t.due, done) +
+      dueLabel(t.due, done || isSleeping(t.productId)) +
       (opts.W && !done ? '<button class="btn sm ghost hover-only" data-go>' + (t.status === 'doing' ? 'Pause' : 'Commencer') + '</button>' : '') + '</div>';
   }
   function bindTaskRows(v, W) {
@@ -715,7 +906,8 @@
     const open = list.filter(t => t.status !== 'done');
     const groups = [
       ['En cours', open.filter(t => t.status === 'doing')],
-      ['En retard', open.filter(t => t.status !== 'doing' && t.due && t.due < t0), 'late'],
+      ['En retard', open.filter(t => t.status !== 'doing' && t.due && t.due < t0 && !isSleeping(t.productId)), 'late'],
+      ['Passées, projets en sommeil', open.filter(t => t.status !== 'doing' && t.due && t.due < t0 && isSleeping(t.productId))],
       ['Aujourd\'hui', open.filter(t => t.status !== 'doing' && t.due === t0)],
       ['7 prochains jours', open.filter(t => t.status !== 'doing' && t.due > t0 && t.due <= w)],
       ['Plus tard', open.filter(t => t.status !== 'doing' && t.due > w)],

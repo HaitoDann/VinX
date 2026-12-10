@@ -420,3 +420,19 @@ a.stat[href]:hover{transform:translateY(-1px)}
 .rem-pop+.rem-pop{bottom:auto}
 .rem-pop-a{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.rem-pop-a .icon-btn{margin-left:auto}
 @keyframes pop{from{transform:translateY(12px);opacity:0}}
+
+/* ---- v1.7 Focus du jour, reprise, rotation ---- */
+.focus-card{border-top:3px solid var(--pc,var(--accent));margin-bottom:18px}
+.fc-hd{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.resume{display:grid;gap:10px}
+.rs{display:grid;gap:2px;font-size:13.5px}.rs span{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.rs.nx b{font-size:15px;color:var(--accent)}
+.rs.blk{padding:8px 10px;border-radius:var(--r);background:rgba(245,165,36,.12);border:1px solid rgba(245,165,36,.35)}.rs.blk b{color:var(--warn)}
+.finish{display:grid;gap:8px}.finish .fl{display:grid;gap:2px}.finish .fl b{font-size:15px}
+.capture{display:flex;gap:8px;margin-top:14px;padding-top:12px;border-top:1px dashed var(--border)}
+.capture input{flex:1;min-width:0}.capture select{max-width:180px}
+.rot{display:grid;gap:4px}
+.rot-row{display:flex;gap:10px;align-items:center;padding:7px 8px;border-radius:var(--r);cursor:pointer}
+.rot-row:hover{background:var(--surface-2)}.rot-row.on{background:var(--accent-soft)}
+.rot-row b{font-size:13.5px}.rot-row .meta{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pick-card{margin-bottom:18px;border:1px dashed var(--accent)}

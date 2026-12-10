@@ -3,6 +3,19 @@
 Versions au format MAJEUR.MINEUR.CORRECTIF. À chaque mise à jour : incrémenter
 `VX_VERSION` dans `assets/config.js` **et** les `?v=` dans `index.html` / `login.html`.
 
+## 1.7.0 — 10 déc. 2026
+
+Adapté au travail en focus profond (un projet par jour, retours par vagues).
+
+- **Focus du jour** : l'Accueil demande « Sur quoi tu te concentres aujourd'hui ? » ; une fois choisi, il ne montre que ce projet (et les tâches générales).
+- **Note de reprise** : bouton « Je m'arrête » (où j'en suis, prochaine action, ce qui bloque), affichée en premier au retour ; la prochaine action devient une tâche prioritaire.
+- **Ligne d'arrivée** par projet (champ du projet) avec progression ; une tâche peut « compter pour la ligne d'arrivée ».
+- **Rotation** : projets triés par dernière session (activité VinX ou dernier push GitHub public), état actif / en sommeil / bloqué, bouton Focus.
+- **Bloqué** : on note précisément le blocage, il devient la première tâche (« Débloquer : … »).
+- **Capture d'idée** sans quitter son focus.
+- **Moins d'alertes** : pas de « en retard » rouge pour les projets en pause / idée.
+- **Contexte Claude** : copie un résumé du projet à coller dans Claude Code ; ligne CSV `reprise` pour réimporter la fin de session. Guide : docs/CLAUDE-CODE.md.
+
 ## 1.6.0 — 10 déc. 2026
 
 - Nouvel Accueil : anneau de progression du jour, « Aujourd'hui » (créneaux du jour, en retard avec « Tout reporter à aujourd'hui », tâches du jour et déjà faites), « Cette semaine » jour par jour (tâches + créneaux).
