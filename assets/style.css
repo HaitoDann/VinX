@@ -221,3 +221,9 @@ table.t{width:100%;border-collapse:collapse}
 .ev.task{border-left-style:dashed}
 @media(max-width:900px){.week{grid-template-columns:1fr}.day{min-height:auto}}
 .disc{background:#5865f2;color:#fff;border-color:#5865f2}
+
+.pico.logo-img{background:var(--surface-2);overflow:hidden;padding:0}
+.pico.logo-img img{width:100%;height:100%;object-fit:contain}
+.imgf{display:flex;gap:10px;align-items:center}
+.imgpv{width:48px;height:48px;border-radius:12px;background:var(--surface-2);border:1px dashed var(--border-2);overflow:hidden;display:grid;place-items:center}
+.imgpv img{width:100%;height:100%;object-fit:contain}

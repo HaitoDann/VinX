@@ -31,6 +31,7 @@
     bulb: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/>',
     chat: '<path d="M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-6.4A8 8 0 1 1 21 12z"/>',
     bug: '<rect x="8" y="6" width="8" height="14" rx="4"/><path d="M12 10v10M4 13h4M16 13h4M5 8l3 2M19 8l-3 2M5 19l3-2M19 19l-3-2M9 6a3 3 0 0 1 6 0"/>',
+    upload: '<path d="M12 21V9M7 14l5-5 5 5M5 3h14"/>',
     send: '<path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/>',
     ok: '<path d="m5 12 5 5 9-10"/>',
     gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'
@@ -79,6 +80,7 @@
     let input;
     if (f.type === 'select') input = '<select id="' + id + '">' + f.opts.map(o => { const [ov, ol] = Array.isArray(o) ? o : [o, o]; return '<option value="' + esc(ov) + '"' + (String(ov) === String(val) ? ' selected' : '') + '>' + esc(ol) + '</option>'; }).join('') + '</select>';
     else if (f.type === 'textarea') input = '<textarea id="' + id + '">' + esc(val) + '</textarea>';
+    else if (f.type === 'image') input = '<div class="imgf"><div class="imgpv" id="pv_' + f.k + '">' + (val ? '<img src="' + esc(val) + '" alt="">' : '') + '</div><input type="hidden" id="' + id + '" value="' + esc(val) + '"><label class="btn sm">Choisir une image<input type="file" accept="image/*" data-img="' + f.k + '" hidden></label><button type="button" class="btn sm ghost" data-img-rm="' + f.k + '">Retirer</button></div>';
     else input = '<input id="' + id + '" type="' + (f.type || 'text') + '" value="' + esc(val) + '"' + (f.step ? ' step="' + f.step + '"' : '') + (f.min != null ? ' min="' + f.min + '"' : '') + (f.max != null ? ' max="' + f.max + '"' : '') + '>';
     return '<div class="' + (f.full ? 'full' : '') + '"><label class="f" for="' + id + '">' + esc(f.l) + '</label>' + input + '</div>';
   }
@@ -96,6 +98,7 @@
       foot: editable ? ((!isNew ? '<button class="btn danger ghost left" data-del>' + ic('trash') + 'Supprimer</button>' : '') + (!isNew && extra ? extra.map((x, i) => '<button class="btn" data-ex="' + i + '">' + esc(x.label) + '</button>').join('') : '') + '<button class="btn" data-c>Annuler</button><button class="btn primary" data-s>Enregistrer</button>') : '<button class="btn" data-c>Fermer</button>',
       onMount(m, close) {
         m.querySelector('[data-c]').onclick = close;
+        bindImageFields(m);
         if (!editable) { m.querySelectorAll('input,select,textarea').forEach(e => e.disabled = true); return; }
         m.querySelector('[data-s]').onclick = async () => {
           const o = readForm(m, fields);
@@ -122,7 +125,7 @@
   const prod = id => byId(D.products, id);
   const prodName = id => { const p = prod(id); return p ? p.name : '—'; };
   const prodColor = id => { const p = prod(id); return (p && p.color) || 'var(--accent)'; };
-  const pico = (p, size) => '<div class="pico" style="background:' + esc(p.color || '#10de8c') + (size ? ';width:' + size + 'px;height:' + size + 'px;font-size:' + (size / 2.6) + 'px;border-radius:' + (size / 4) + 'px' : '') + '">' + esc(initials(p.name).slice(0, 1)) + '</div>';
+  const pico = (p, size) => p.logo ? '<div class="pico logo-img" style="' + (size ? 'width:' + size + 'px;height:' + size + 'px;border-radius:' + (size / 4) + 'px' : '') + '"><img src="' + esc(p.logo) + '" alt=""></div>' : '<div class="pico" style="background:' + esc(p.color || '#10de8c') + (size ? ';width:' + size + 'px;height:' + size + 'px;font-size:' + (size / 2.6) + 'px;border-radius:' + (size / 4) + 'px' : '') + '">' + esc(initials(p.name).slice(0, 1)) + '</div>';
   const prodOpts = () => [['', '— Général']].concat(D.products.map(p => [p.id, p.name]));
   const year = () => String(new Date().getFullYear());
   const sum = (arr, f) => arr.reduce((s, x) => s + (+f(x) || 0), 0);
@@ -172,12 +175,174 @@
     });
   }
 
+  // ======================= IMPORT CSV / EXPORT RÉCAP =======================
+  // Format CSV (séparateur ; ou ,) — une ligne par élément, colonne « type » :
+  //   projet | tache | idee | retour | bug | note | version | creneau
+  const CSV_COLS = ['type', 'titre', 'statut', 'priorite', 'date', 'details', 'source', 'version'];
+  const CSV_TEMPLATE = [
+    'type;titre;statut;priorite;date;details;source;version',
+    'projet;Mon projet;en dev;;;Pitch en une phrase;Tauri, Rust;1.0.0',
+    'tache;Écrire la page de vente;à faire;haute;2027-01-15;Texte + captures;;',
+    'tache;Corriger le crash au démarrage;en cours;haute;;;;',
+    'idee;Mode sombre;nouveau;normale;;Demandé plusieurs fois;Discord;',
+    'retour;L\'installation est trop longue;nouveau;basse;;;Reddit;',
+    'bug;Export PDF vide;nouveau;haute;;Windows 11;Mail;',
+    'note;Architecture;;;;"Front TS, back Rust. Plusieurs lignes possibles entre guillemets";;',
+    'version;1.0.0;;;2026-12-01;Première version publique;;',
+    'creneau;Session dev;;;2026-12-15;14:00-17:00;;'
+  ].join('\n');
+  function parseCSV(text) {
+    text = text.replace(/^﻿/, '');
+    const first = text.split('\n')[0];
+    const sep = (first.match(/;/g) || []).length >= (first.match(/,/g) || []).length ? ';' : ',';
+    const rows = []; let row = [], cur = '', q = false;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (q) { if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
+      else if (c === '"') q = true;
+      else if (c === sep) { row.push(cur); cur = ''; }
+      else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cur); rows.push(row); row = []; cur = ''; }
+      else cur += c;
+    }
+    if (cur || row.length) { row.push(cur); rows.push(row); }
+    const norm = s => String(s || '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+    const head = (rows.shift() || []).map(norm);
+    return rows.filter(r => r.some(x => x.trim())).map(r => { const o = {}; head.forEach((h, i) => o[h] = (r[i] || '').trim()); o.type = norm(o.type); return o; });
+  }
+  const normS = s => String(s || '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const mapPrio = s => { const n = normS(s); return n.startsWith('h') ? 'haute' : n.startsWith('b') ? 'basse' : 'normale'; };
+  const mapTask = s => { const n = normS(s); return /cours|doing|wip/.test(n) ? 'doing' : /fait|done|termin|ok/.test(n) ? 'done' : 'todo'; };
+  const mapItemSt = s => { const n = normS(s); return ITEM_STATUS.find(x => normS(x) === n) || (/fait|done|corrig|resolu/.test(n) ? 'fait' : 'nouveau'); };
+  const mapProdSt = s => { const n = normS(s); return ['idée', 'en dev', 'publié', 'en pause', 'abandonné'].find(x => normS(x) === n) || (/dev|cours/.test(n) ? 'en dev' : /publi|sorti|live/.test(n) ? 'publié' : /pause/.test(n) ? 'en pause' : 'idée'); };
+  const mapDate = s => { const m = String(s || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); return m ? m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0') : (/^\d{4}-\d{2}-\d{2}$/.test(s) ? s : ''); };
+
+  function importCSVModal(targetId) {
+    const dl = (name, txt, type) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + txt], { type: type || 'text/csv' })); a.download = name; a.click(); };
+    modal({
+      title: 'Importer un projet (CSV)', width: 640,
+      body: '<p class="dim" style="margin-top:0;font-size:13px">Une ligne par élément, colonne <b>type</b> : <span class="mono">projet, tache, idee, retour, bug, note, version, creneau</span>. Colonnes : <span class="mono">' + CSV_COLS.join(' ; ') + '</span>. Dates en <span class="mono">AAAA-MM-JJ</span> ou <span class="mono">JJ/MM/AAAA</span>. Si un projet du même nom existe, les éléments y sont ajoutés.</p>' +
+        '<button class="btn sm" id="tpl">' + ic('download') + 'Télécharger le modèle</button>' +
+        '<div style="margin-top:14px"><label class="f">Projet cible</label><select id="tg"><option value="">Selon la ligne « projet » du fichier</option>' + D.products.map(p => '<option value="' + esc(p.id) + '"' + (p.id === targetId ? ' selected' : '') + '>' + esc(p.name) + '</option>').join('') + '</select></div>' +
+        '<div style="margin-top:12px"><label class="f">Fichier CSV</label><input type="file" id="fi" accept=".csv,text/csv"></div><div id="pv" style="margin-top:14px"></div>',
+      foot: '<button class="btn primary" data-s disabled>Importer</button>',
+      onMount(m, close) {
+        let rows = [];
+        m.querySelector('#tpl').onclick = () => dl('modele-projet-vinx.csv', CSV_TEMPLATE);
+        m.querySelector('#fi').onchange = async e => {
+          const f = e.target.files[0]; if (!f) return;
+          rows = parseCSV(await f.text());
+          const c = {}; rows.forEach(r => c[r.type] = (c[r.type] || 0) + 1);
+          const pr = rows.find(r => r.type === 'projet');
+          m.querySelector('#pv').innerHTML = '<div class="card" style="box-shadow:none;background:var(--surface-2)"><b>' + esc(pr ? pr.titre : 'Aucune ligne « projet »') + '</b><div class="muted" style="font-size:13px;margin-top:4px">' + (Object.entries(c).map(([k, n]) => n + ' ' + esc(k)).join(' · ') || 'Fichier vide') + '</div></div>';
+          m.querySelector('[data-s]').disabled = !rows.length || (!pr && !m.querySelector('#tg').value);
+        };
+        m.querySelector('#tg').onchange = () => { m.querySelector('[data-s]').disabled = !rows.length || (!rows.some(r => r.type === 'projet') && !m.querySelector('#tg').value); };
+        m.querySelector('[data-s]').onclick = async () => {
+          const btn = m.querySelector('[data-s]'); btn.disabled = true; btn.textContent = 'Import…';
+          const ok = await safe(async () => {
+            const pr = rows.find(r => r.type === 'projet');
+            let p = prod(m.querySelector('#tg').value) || (pr && D.products.find(x => normS(x.name) === normS(pr.titre)));
+            if (pr) {
+              const patch = { name: pr.titre, status: mapProdSt(pr.statut) };
+              if (pr.details) patch.pitch = pr.details; if (pr.source) patch.stack = pr.source; if (pr.version) patch.version = pr.version;
+              p = await Store.save('products', Object.assign({ kind: 'logiciel', color: '#10de8c' }, p || {}, patch));
+            }
+            const pid = p.id; let n = 0;
+            for (const r of rows) {
+              const t = r.type;
+              if (t === 'tache' || t === 'tâche' || t === 'task') await Store.save('tasks', { title: r.titre, productId: pid, status: mapTask(r.statut), priority: mapPrio(r.priorite), due: mapDate(r.date), notes: r.details, assignee: Auth.me.username });
+              else if (t === 'idee' || t === 'retour' || t === 'bug') await Store.save('items', { productId: pid, kind: t === 'idee' ? 'idea' : t === 'retour' ? 'feedback' : 'bug', title: r.titre, status: mapItemSt(r.statut), priority: mapPrio(r.priorite), body: r.details, source: r.source });
+              else if (t === 'note') await Store.save('notes', { productId: pid, title: r.titre, content: r.details });
+              else if (t === 'version') await Store.save('releases', { productId: pid, version: r.titre || r.version, date: mapDate(r.date), notes: r.details });
+              else if (t === 'creneau' || t === 'evenement') { const [s, e2] = String(r.details || '').split('-'); await Store.save('events', { productId: pid, title: r.titre, date: mapDate(r.date) || today(), start: (s || '').trim(), end: (e2 || '').trim() }); }
+              else continue;
+              n++;
+            }
+            toast(n + ' éléments importés dans « ' + p.name + ' »');
+            location.hash = '#/products/' + pid;
+          });
+          if (ok) close(); else { btn.disabled = false; btn.textContent = 'Importer'; }
+        };
+      }
+    });
+  }
+
+  // Récap Markdown de tous les projets — à donner à Claude pour piloter.
+  function exportRecap() {
+    const t0 = today(), L = [];
+    const tl = { todo: 'À faire', doing: 'En cours', done: 'Fait' };
+    L.push('# Récap VinX Labs — ' + fdate(t0), '', '_Exporté le ' + new Date().toLocaleString('fr-FR') + ' par ' + (Auth.profile.name || Auth.me.username) + '._', '');
+    const open = D.tasks.filter(t => t.status !== 'done');
+    L.push('## Vue d\'ensemble', '',
+      '- Projets : ' + D.products.length + ' (' + D.products.map(p => p.name + ' — ' + p.status).join(', ') + ')',
+      '- Tâches ouvertes : ' + open.length + ' dont ' + open.filter(t => t.due && t.due < t0).length + ' en retard',
+      '- Idées/retours non traités : ' + D.items.filter(i => i.kind !== 'bug' && i.status === 'nouveau').length,
+      '- Bugs ouverts : ' + D.items.filter(i => i.kind === 'bug' && i.status !== 'fait' && i.status !== 'rejeté').length, '');
+    D.products.forEach(p => {
+      L.push('## Projet : ' + p.name, '');
+      [['Statut', p.status], ['Type', p.kind], ['Version', p.version], ['Pitch', p.pitch], ['Technos', p.stack], ['Modèle', p.model], ['Prix licence', p.price ? money(p.price) : ''], ['Dépôt', p.repo], ['Site', p.site]]
+        .filter(x => x[1]).forEach(([k, val]) => L.push('- **' + k + '** : ' + val));
+      const ts = D.tasks.filter(t => t.productId === p.id);
+      L.push('', '### Tâches (' + ts.filter(t => t.status !== 'done').length + ' ouvertes / ' + ts.length + ')');
+      ['doing', 'todo', 'done'].forEach(s => ts.filter(t => t.status === s).sort((a, b) => (a.due || '9').localeCompare(b.due || '9')).forEach(t =>
+        L.push('- [' + (s === 'done' ? 'x' : ' ') + '] ' + t.title + ' — ' + tl[s] + ', priorité ' + (t.priority || 'normale') + (t.due ? ', pour le ' + t.due + (s !== 'done' && t.due < t0 ? ' **(EN RETARD)**' : '') : '') + (t.notes ? ' — ' + t.notes.replace(/\n/g, ' ') : ''))));
+      if (!ts.length) L.push('- (aucune)');
+      [['idea', 'Idées'], ['feedback', 'Retours utilisateurs'], ['bug', 'Bugs']].forEach(([k, l]) => {
+        const it = D.items.filter(i => i.productId === p.id && i.kind === k);
+        if (!it.length) return;
+        L.push('', '### ' + l);
+        it.forEach(i => L.push('- ' + i.title + ' — ' + i.status + ', priorité ' + (i.priority || 'normale') + (i.source ? ', source : ' + i.source : '') + (i.body ? ' — ' + i.body.replace(/\n/g, ' ') : '')));
+      });
+      const rs = D.releases.filter(r => r.productId === p.id).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+      if (rs.length) { L.push('', '### Versions'); rs.forEach(r => L.push('- v' + r.version + (r.date ? ' (' + r.date + ')' : '') + (r.notes ? ' : ' + r.notes.replace(/\n+/g, ' / ') : ''))); }
+      const ns = D.notes.filter(n => n.productId === p.id);
+      if (ns.length) { L.push('', '### Notes'); ns.forEach(n => L.push('', '#### ' + n.title, '', n.content || '')); }
+      if (Auth.canRead('finances')) { const rv = sum(D.revenues.filter(r => r.productId === p.id), r => r.amount), ex = sum(D.expenses.filter(r => r.productId === p.id), r => r.amount); if (rv || ex) L.push('', '### Finances', '- Revenus cumulés : ' + money(rv), '- Dépenses liées : ' + money(ex)); }
+      L.push('');
+    });
+    const gen = D.tasks.filter(t => !t.productId && t.status !== 'done');
+    if (gen.length) { L.push('## Tâches générales', ''); gen.forEach(t => L.push('- [ ] ' + t.title + (t.due ? ' (pour le ' + t.due + ')' : ''))); L.push(''); }
+    const t30 = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
+    const ev = D.events.filter(e => e.date >= t0 && e.date <= t30).sort((a, b) => (a.date + (a.start || '')).localeCompare(b.date + (b.start || '')));
+    if (ev.length) { L.push('## Planning (30 prochains jours)', ''); ev.forEach(e => L.push('- ' + e.date + ' ' + (e.start || '') + (e.end ? '-' + e.end : '') + ' : ' + e.title + (e.productId ? ' (' + prodName(e.productId) + ')' : ''))); L.push(''); }
+    if (Auth.canRead('finances')) {
+      const y = year(), rv = sum(D.revenues.filter(r => (r.date || '').startsWith(y)), r => r.amount), ex = sum(D.expenses.filter(r => (r.date || '').startsWith(y)), r => r.amount);
+      L.push('## Finances ' + y, '', '- Revenus : ' + money(rv), '- Dépenses : ' + money(ex), '- Résultat : ' + money(rv - ex), '');
+    }
+    L.push('---', 'Aide-moi à piloter : priorités de la semaine, risques sur les échéances, et ce que je devrais arrêter ou repousser.');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([L.join('\n')], { type: 'text/markdown' }));
+    a.download = 'vinx-recap-' + t0 + '.md'; a.click();
+    toast('Récap exporté');
+  }
+
+  // Logo : redimensionné à 160 px max (data URL légère stockée dans le projet)
+  function bindImageFields(m) {
+    m.querySelectorAll('[data-img]').forEach(inp => inp.onchange = () => {
+      const f = inp.files[0]; if (!f) return;
+      const img = new Image();
+      img.onload = () => {
+        const s = Math.min(1, 160 / Math.max(img.width, img.height));
+        const c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        const url = f.type === 'image/png' || f.type === 'image/svg+xml' ? c.toDataURL('image/png') : c.toDataURL('image/webp', 0.9);
+        m.querySelector('#f_' + inp.dataset.img).value = url;
+        m.querySelector('#pv_' + inp.dataset.img).innerHTML = '<img src="' + url + '" alt="">';
+        URL.revokeObjectURL(img.src);
+      };
+      img.src = URL.createObjectURL(f);
+    });
+    m.querySelectorAll('[data-img-rm]').forEach(b => b.onclick = () => { m.querySelector('#f_' + b.dataset.imgRm).value = ''; m.querySelector('#pv_' + b.dataset.imgRm).innerHTML = ''; });
+  }
+
   // ======================= VUES =======================
   const VIEWS = {};
 
   // ---------- Accueil ----------
   VIEWS.dashboard = {
     title: 'Accueil',
+    actions: () => '<button class="btn" id="exR">' + ic('download') + 'Exporter le récap</button>',
+    bind() { $('#exR').onclick = exportRecap; },
     sub: () => 'Salut ' + esc((Auth.profile.name || '').split(' ')[0]) + ' — ' + new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }),
     render(v) {
       const open = D.tasks.filter(t => t.status !== 'done');
@@ -218,7 +383,7 @@
   }
   const bindProdCards = v => v.querySelectorAll('[data-p]').forEach(c => c.onclick = () => { location.hash = '#/products/' + c.dataset.p; });
   const PROD_F = [
-    { k: 'name', l: 'Nom', full: true }, { k: 'pitch', l: 'En une phrase', full: true },
+    { k: 'name', l: 'Nom', full: true }, { k: 'logo', l: 'Logo', type: 'image', full: true }, { k: 'pitch', l: 'En une phrase', full: true },
     { k: 'kind', l: 'Type', type: 'select', opts: ['logiciel', 'jeu', 'outil', 'site', 'autre'], def: 'logiciel' },
     { k: 'status', l: 'Statut', type: 'select', opts: ['idée', 'en dev', 'publié', 'en pause', 'abandonné'], def: 'idée' },
     { k: 'version', l: 'Version actuelle' }, { k: 'color', l: 'Couleur', type: 'color', def: '#10de8c' },
@@ -229,7 +394,12 @@
   VIEWS.products = {
     title: 'Projets',
     sub: () => D.products.length + ' projets',
-    action: () => editModal({ col: 'products', title: 'Projet', fields: PROD_F, required: 'name' }), actionLabel: 'Nouveau projet',
+    actions: () => '<button class="btn" id="exR">' + ic('download') + 'Exporter le récap</button>' + (Auth.canWrite('products') ? '<button class="btn" id="imC">' + ic('upload') + 'Importer CSV</button><button class="btn primary" id="nP">' + ic('plus') + 'Nouveau projet</button>' : ''),
+    bind() {
+      $('#exR').onclick = exportRecap;
+      const im = $('#imC'); if (im) im.onclick = () => importCSVModal();
+      const np = $('#nP'); if (np) np.onclick = () => editModal({ col: 'products', title: 'Projet', fields: PROD_F, required: 'name' });
+    },
     render(v, params) {
       if (params[0]) return renderSpace(v, params[0], params[1] || 'overview');
       v.innerHTML = D.products.length ? '<div class="grid prods">' + D.products.map(prodCard).join('') + '</div>' : '<div class="card empty">Aucun projet. Crée le premier !</div>';
@@ -243,7 +413,8 @@
     $('#title').innerHTML = '<span style="display:inline-flex;gap:12px;align-items:center">' + pico(p, 30) + esc(p.name) + '</span>';
     $('#subtitle').innerHTML = '<a href="#/products" class="muted" style="text-decoration:none">← Projets</a> · ' + esc(p.kind || '') + ' · ' + esc(p.status);
     const W = Auth.canWrite('products');
-    $('#actions').innerHTML = (W ? '<button class="btn" id="editP">Modifier le projet</button>' : '');
+    $('#actions').innerHTML = (W ? '<button class="btn" id="imP">' + ic('upload') + 'Importer CSV</button><button class="btn" id="editP">Modifier le projet</button>' : '');
+    const imP = $('#imP'); if (imP) imP.onclick = () => importCSVModal(id);
     const ep = $('#editP'); if (ep) ep.onclick = () => editModal({ col: 'products', title: p.name, fields: PROD_F, doc: p, required: 'name' });
     const cnt = {
       tasks: D.tasks.filter(t => t.productId === id && t.status !== 'done').length,

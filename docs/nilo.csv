@@ -1,0 +1,23 @@
+type;titre;statut;priorite;date;details;source;version
+projet;Nilo;publié;;;Outil de gestion de projet local — gratuit pour les particuliers, licence perpétuelle pour les entreprises;Tauri, Rust, TypeScript;1.0.1
+version;1.0.1;;;;Version publique actuelle.;;
+tache;Préparer le kit de pub (captures, GIF de démo, texte court);à faire;haute;2026-12-12;3-4 captures + 1 GIF de 15 s qui montre le cœur de l'outil;;
+tache;Ajouter un lien « Donner mon avis » dans l'app et sur le site;à faire;haute;2026-12-12;Formulaire ou salon Discord : un seul endroit pour centraliser les retours;;
+tache;Poster sur Reddit (r/selfhosted, r/productivity, r/rust, r/tauri);à faire;haute;2026-12-14;Angle : local, hors-ligne, gratuit pour les particuliers;;
+tache;Poster sur X / LinkedIn / Mastodon;à faire;normale;2026-12-15;;;
+tache;Présenter Nilo sur des Discord/communautés dev;à faire;normale;2026-12-16;;;
+tache;Trier les premiers retours (2 fois par semaine);à faire;normale;2026-12-18;Les noter dans Idées & retours / Bugs de VinX;;
+tache;Figer le contenu de la 1.0.2;à faire;haute;2026-12-20;Seulement les corrections et petits gains issus des retours — le reste part en 1.1;;
+tache;Corriger les bugs remontés retenus pour la 1.0.2;à faire;haute;2026-12-26;;;
+tache;Tester les builds 1.0.2 (Windows / macOS / Linux);à faire;haute;2026-12-28;Installation propre + mise à jour depuis la 1.0.1;;
+tache;Rédiger les notes de version 1.0.2;à faire;normale;2026-12-29;Remercier les personnes qui ont fait des retours;;
+tache;Publier la 1.0.2;à faire;haute;2026-12-30;Garder le 31 en marge de sécurité;;
+tache;Annoncer la 1.0.2 (Discord + réseaux);à faire;normale;2026-12-31;Bouton Discord dans l'onglet Versions;;
+idee;Page de vente « licence entreprise » claire;nouveau;normale;;Prix, ce qui est inclus, comment acheter;;
+idee;Suivre d'où viennent les utilisateurs;nouveau;basse;;Demander « comment as-tu connu Nilo ? » dans le formulaire de retour;;
+note;Plan de lancement 1.0.2;;;;"Objectif : premiers retours puis 1.0.2 avant le 1er janvier.
+- 10-16 déc : pub + lien de retours
+- 17-20 déc : tri des retours, contenu 1.0.2 figé le 20
+- 21-28 déc : corrections + tests
+- 29-30 déc : notes de version + publication
+- 31 déc : annonce";;

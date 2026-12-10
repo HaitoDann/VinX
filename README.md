@@ -22,6 +22,16 @@ Pensé pour un studio solo/duo qui crée ses propres logiciels (et bientôt des 
 Repris d'Archi : comptes par pseudo et droits par module, publication sur Discord par webhook
 (notes de version, planning de la semaine).
 
+## Import CSV, logos et récap
+
+- **Importer CSV** (page Projets ou dans un projet) : crée ou complète un projet à partir d'un fichier.
+  Une ligne par élément, colonne `type` : `projet, tache, idee, retour, bug, note, version, creneau`.
+  Colonnes : `type;titre;statut;priorite;date;details;source;version`. Un modèle est téléchargeable
+  depuis la fenêtre d'import ; exemple réel : [`docs/nilo.csv`](docs/nilo.csv).
+- **Logo** : « Modifier le projet » → Logo (image réduite automatiquement à 160 px).
+- **Exporter le récap** (Accueil ou Projets) : un fichier Markdown avec tous les projets, tâches, retours,
+  bugs, versions, notes, planning et finances — à donner à Claude pour t'aider à piloter.
+
 ## Comptes & droits (repris d'ARCHI)
 
 - Connexion par **nom d'utilisateur** (pas d'e-mail) : en interne `pseudo@vinx.local`.
