@@ -272,7 +272,7 @@
   function exportRecap() {
     const t0 = today(), L = [];
     const tl = { todo: 'À faire', doing: 'En cours', done: 'Fait' };
-    L.push('# Récap VinX Labs — ' + fdate(t0), '', '_Exporté le ' + new Date().toLocaleString('fr-FR') + ' par ' + (Auth.profile.name || Auth.me.username) + '._', '');
+    L.push('# Récap VinX Labs — ' + fdate(t0), '', '_Exporté de VinX Labs v' + window.VX_VERSION + ' le ' + new Date().toLocaleString('fr-FR') + ' par ' + (Auth.profile.name || Auth.me.username) + '._', '');
     const open = D.tasks.filter(t => t.status !== 'done');
     L.push('## Vue d\'ensemble', '',
       '- Projets : ' + D.products.length + ' (' + D.products.map(p => p.name + ' — ' + p.status).join(', ') + ')',
@@ -789,7 +789,7 @@
   }
   function renderShell() {
     const p = Auth.profile;
-    $('#brandName').innerHTML = esc(CFG.company.name) + '<small>Studio</small>';
+    $('#brandName').innerHTML = esc(CFG.company.name) + '<span class="vx-ver" title="Version de VinX Labs">v' + esc(window.VX_VERSION || '') + '</span><small>Studio</small>';
     $('#nav').innerHTML = navItems().map(i => i.sep ? '<div class="sep">' + esc(i.sep) + '</div>' : '<a href="#/' + i.key + '" data-k="' + i.key + '">' + ic(i.icon) + esc(i.label) + '</a>').join('');
     $('#me').innerHTML = '<div class="av">' + esc(initials(p.name)) + '</div><div><div class="n">' + esc(p.name) + '</div><div class="t">' + esc(p.title || (p.role === 'admin' ? 'Administrateur' : 'Membre')) + '</div></div>' +
       '<div class="menu" id="meMenu"><button data-m="theme">' + ic('sun') + 'Changer de thème</button><button data-m="pw">' + ic('key') + 'Changer mon mot de passe</button><button data-m="out">' + ic('out') + 'Se déconnecter</button></div>';

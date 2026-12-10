@@ -227,3 +227,5 @@ table.t{width:100%;border-collapse:collapse}
 .imgf{display:flex;gap:10px;align-items:center}
 .imgpv{width:48px;height:48px;border-radius:12px;background:var(--surface-2);border:1px dashed var(--border-2);overflow:hidden;display:grid;place-items:center}
 .imgpv img{width:100%;height:100%;object-fit:contain}
+
+.vx-ver{display:inline-block;margin-left:7px;padding:1px 6px;border-radius:99px;font-family:var(--mono);font-weight:500;font-size:10px;color:var(--accent);background:var(--accent-soft);vertical-align:2px;letter-spacing:.02em}

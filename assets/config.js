@@ -6,6 +6,10 @@
    Tant que apiKey est vide, l'application tourne en MODE DÉMO :
    tout est stocké dans le navigateur (localStorage), compte admin/admin.
    ============================================================ */
+// Version de VinX Labs (SemVer) — à incrémenter à chaque mise à jour,
+// en même temps que les ?v= dans index.html et login.html (cache).
+window.VX_VERSION = '1.3.0';  // voir CHANGELOG.md
+
 window.VX_CONFIG = {
   firebase: {
     apiKey: 'AIzaSyDqfK8yypzZ5eKZ_zmZzLaE9rbuj8V0Qlk',
