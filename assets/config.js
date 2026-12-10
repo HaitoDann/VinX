@@ -8,12 +8,12 @@
    ============================================================ */
 window.VX_CONFIG = {
   firebase: {
-    apiKey: '',
-    authDomain: '',
-    projectId: '',
-    storageBucket: '',
-    messagingSenderId: '',
-    appId: ''
+    apiKey: 'AIzaSyDqfK8yypzZ5eKZ_zmZzLaE9rbuj8V0Qlk',
+    authDomain: 'vinx-labs.firebaseapp.com',
+    projectId: 'vinx-labs',
+    storageBucket: 'vinx-labs.firebasestorage.app',
+    messagingSenderId: '991842268208',
+    appId: '1:991842268208:web:2d566006020832172569f5'
   },
   // Domaine interne : le pseudo devient "<pseudo>@vinx.local" pour Firebase Auth.
   // Aucune vraie adresse e-mail n'est utilisée.
