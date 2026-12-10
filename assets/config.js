@@ -8,7 +8,7 @@
    ============================================================ */
 // Version de VinX Labs (SemVer) — à incrémenter à chaque mise à jour,
 // en même temps que les ?v= dans index.html et login.html (cache).
-window.VX_VERSION = '1.3.0';  // voir CHANGELOG.md
+window.VX_VERSION = '1.3.1';  // voir CHANGELOG.md
 
 window.VX_CONFIG = {
   firebase: {

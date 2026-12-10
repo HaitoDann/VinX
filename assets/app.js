@@ -462,7 +462,7 @@
     const prio = { haute: 0, normale: 1, basse: 2 };
     const sort = a => a.sort((x, y) => (prio[x.priority] ?? 1) - (prio[y.priority] ?? 1) || (x.due || '9').localeCompare(y.due || '9'));
     const row = t => '<div class="row' + (t.status === 'done' ? ' done' : '') + '" data-t="' + esc(t.id) + '">' +
-      '<button class="box' + (t.status === 'done' ? ' on' : '') + '" data-chk title="Terminer"' + (W ? '' : ' disabled') + '>' + (t.status === 'done' ? ic('ok') : '') + '</button>' +
+      '<button class="tick' + (t.status === 'done' ? ' on' : '') + '" data-chk title="Terminer"' + (W ? '' : ' disabled') + '>' + (t.status === 'done' ? ic('ok') : '') + '</button>' +
       '<div class="grow"><div class="ttl">' + esc(t.title) + '</div><div class="meta">' + (productId ? '' : esc(prodName(t.productId))) + (t.due ? (productId ? '' : ' · ') + '<span class="mono" style="' + (t.status !== 'done' && t.due < today() ? 'color:var(--err)' : '') + '">' + fdate(t.due) + '</span>' : '') + '</div></div>' +
       (t.priority === 'haute' ? tag('haute') : '') +
       (W && t.status !== 'done' ? '<button class="btn sm ghost" data-go title="Passer en cours / à faire">' + (t.status === 'doing' ? 'Mettre en pause' : 'Commencer') + '</button>' : '') + '</div>';

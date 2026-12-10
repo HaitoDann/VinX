@@ -3,6 +3,9 @@
 Versions au format MAJEUR.MINEUR.CORRECTIF. À chaque mise à jour : incrémenter
 `VX_VERSION` dans `assets/config.js` **et** les `?v=` dans `index.html` / `login.html`.
 
+## 1.3.1 — 10 déc. 2026
+- Correctif : textes illisibles (sombre sur sombre) dans les fenêtres — conflit de style avec les cases à cocher.
+
 ## 1.3.0 — 10 déc. 2026
 - Badge de version (menu et page de connexion), cache-busting des fichiers.
 
