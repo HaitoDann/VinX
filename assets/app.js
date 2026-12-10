@@ -8,6 +8,8 @@
 
   // ---------------- Icônes (SVG ligne) ----------------
   const P = {
+    bell: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>',
     grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
     users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
     folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
@@ -42,7 +44,7 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const money = (n, dec) => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: CFG.company.currency || 'EUR', maximumFractionDigits: dec === false ? 0 : 2 }).format(+n || 0);
   const fdate = s => s ? new Date(s + (String(s).length === 10 ? 'T12:00' : '')).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
-  const today = () => new Date().toISOString().slice(0, 10);
+  const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
   const initials = n => String(n || '?').split(/\s+/).map(x => x[0]).slice(0, 2).join('').toUpperCase();
   const byId = (arr, id) => arr.find(x => x.id === id);
   function toast(msg, err) {
@@ -346,47 +348,75 @@
     actions: () => '<button class="btn" id="exR" title="Fichier Markdown à donner à Claude">' + ic('download') + 'Exporter le récap</button>',
     bind() { $('#exR').onclick = exportRecap; },
     render(v) {
-      const t0 = today(), W = Auth.canWrite('tasks');
+      const t0 = today(), W = Auth.canWrite('tasks'), now = nowLocal();
+      const mine = t => !t.assignee || t.assignee === Auth.me.username;
       const open = D.tasks.filter(t => t.status !== 'done');
-      const late = open.filter(t => t.due && t.due < t0);
-      let focus = open.filter(t => t.status === 'doing' || (t.due && t.due <= t0));
-      const upcoming = open.filter(t => !focus.includes(t) && t.due).sort((a, b) => a.due.localeCompare(b.due)).slice(0, 5);
       const prio = { haute: 0, normale: 1, basse: 2 };
-      focus.sort((a, b) => (a.status === 'doing' ? -1 : 0) - (b.status === 'doing' ? -1 : 0) || (prio[a.priority] ?? 1) - (prio[b.priority] ?? 1));
+      const byP = (a, b) => (a.status === 'doing' ? -1 : 0) - (b.status === 'doing' ? -1 : 0) || (prio[a.priority] ?? 1) - (prio[b.priority] ?? 1);
+      const late = open.filter(t => t.due && t.due < t0).sort(byP);
+      const todayT = open.filter(t => !late.includes(t) && (t.status === 'doing' || t.due === t0)).sort(byP);
+      const doneToday = D.tasks.filter(t => t.status === 'done' && t.doneAt && new Date(t.doneAt).toDateString() === new Date().toDateString());
+      const evOf = d => D.events.filter(e => e.date === d).sort((a, b) => (a.start || '').localeCompare(b.start || ''));
+      const evRow = e => '<div class="ev-row" data-e="' + esc(e.id) + '"><span class="ev-time">' + esc(e.start || 'journée') + (e.end ? '<small>' + esc(e.end) + '</small>' : '') + '</span><div class="grow"><b>' + esc(e.title) + '</b>' + (e.productId ? '<div class="meta">' + esc(prodName(e.productId)) + '</div>' : '') + '</div>' + (e.remind ? '<span class="due">' + ic('bell') + esc(e.remind.slice(11)) + '</span>' : '') + '</div>';
+      const opts = { W };
+      const total = late.length + todayT.length + doneToday.length, pct = total ? Math.round(doneToday.length / total * 100) : 0;
+      // semaine
+      const days = [1, 2, 3, 4, 5, 6].map(isoIn);
+      const week = days.map(d => [d, open.filter(t => t.due === d && t.status !== 'doing').sort(byP), evOf(d)]);
+      const weekN = week.reduce((n, w) => n + w[1].length + w[2].length, 0);
+      const dayName = d => d === isoIn(1) ? 'Demain' : new Date(d + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'short' });
+      // rappels
+      const rem = allReminders().filter(r => r.mine);
+      const fired = rem.filter(r => r.at <= now), next = rem.filter(r => r.at > now).slice(0, 6);
+      const remRow = (r, due) => '<div class="rem' + (due ? ' due-now' : '') + '" data-r="' + esc(r.col + ':' + r.id) + '"><span class="rem-ic">' + ic('bell') + '</span><div class="grow"><b>' + esc(r.title) + '</b><div class="meta">' + esc(fmtRemind(r.at)) + (r.sub ? ' · ' + esc(r.sub) : '') + '</div></div>' +
+        (due ? '<button class="btn sm" data-sn="10">+10 min</button><button class="btn sm" data-sn="60">+1 h</button><button class="btn sm" data-sn="tm">Demain</button>' + (r.col === 'tasks' ? '<button class="btn sm primary" data-rd>' + ic('ok') + 'Fait</button>' : '<button class="btn sm primary" data-rx>OK</button>') : '<button class="icon-btn hover-only" data-rx title="Supprimer le rappel">' + ic('x') + '</button>') + '</div>';
       const bugs = D.items.filter(i => i.kind === 'bug' && i.status !== 'fait' && i.status !== 'rejeté');
       const inbox = D.items.filter(i => i.status === 'nouveau').sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-      const t7 = isoIn(7);
-      const agenda = D.events.filter(e => e.date >= t0 && e.date <= t7).sort((a, b) => (a.date + (a.start || '')).localeCompare(b.date + (b.start || '')));
-      const doneWeek = D.tasks.filter(t => t.status === 'done' && t.doneAt && t.doneAt > Date.now() - 7 * 864e5).length;
-      const stat = (n, l, cls, href) => '<a class="stat ' + (cls || '') + '"' + (href ? ' href="' + href + '"' : '') + '><b>' + n + '</b><span>' + l + '</span></a>';
-      const opts = { W };
+      const notif = 'Notification' in window ? Notification.permission : 'unsupported';
       v.innerHTML =
-        '<div class="stats-row">' +
-          stat(focus.length, 'au programme aujourd\'hui', '', '#/tasks') +
-          stat(late.length, 'en retard', late.length ? 'warn' : '', '#/tasks') +
-          stat(doneWeek, 'terminées en 7 jours', 'ok', '') +
-          stat(bugs.length, 'bugs ouverts', bugs.some(b => b.priority === 'haute') ? 'warn' : '', '') +
-          stat(inbox.length, 'à trier', '', '') +
+        '<div class="hero card">' +
+          '<div class="ring" style="--p:' + pct + '"><b>' + doneToday.length + '/' + total + '</b><span>du jour</span></div>' +
+          '<div class="grow"><h2>' + (total === 0 ? 'Journée libre ✨' : pct === 100 ? 'Tout est fait, bravo 🎉' : late.length ? late.length + ' en retard, ' + todayT.length + ' prévue(s) aujourd\'hui' : todayT.length + ' tâche(s) au programme') + '</h2>' +
+          '<div class="muted">' + (evOf(t0).length ? evOf(t0).length + ' créneau(x) dans l\'agenda · ' : '') + (fired.length ? fired.length + ' rappel(s) à traiter · ' : '') + weekN + ' chose(s) dans la semaine · ' + bugs.length + ' bug(s) ouverts</div></div>' +
         '</div>' +
-        '<div class="grid cols-2" style="margin-top:18px;align-items:start">' +
+        '<div class="grid dash-grid">' +
           '<div>' +
-            '<div class="sec-h"><h3>Aujourd\'hui</h3><span class="muted">' + (focus.length ? focus.length + ' tâche(s)' : '') + '</span></div>' +
-            (W ? '<div class="quick"><span class="quick-ic">' + ic('plus') + '</span><input id="qt" placeholder="Ajouter pour aujourd\'hui…  (! = priorité haute)" autocomplete="off"><select id="qp">' + prodOpts().map(([k, l]) => '<option value="' + esc(k) + '">' + esc(l) + '</option>').join('') + '</select></div>' : '') +
-            '<div class="list-card">' + (focus.map(t => taskRowHTML(t, opts)).join('') || '<div class="empty-sm">Rien de prévu aujourd\'hui. Choisis une tâche ci-dessous ou ajoute-en une.</div>') + '</div>' +
-            (upcoming.length ? '<div class="sec-h" style="margin-top:20px"><h3>À venir</h3><a href="#/tasks" class="muted">Toutes les tâches →</a></div><div class="list-card">' + upcoming.map(t => taskRowHTML(t, opts)).join('') + '</div>' : '') +
+            '<div class="sec-h"><h3>' + ic('sun') + 'Aujourd\'hui</h3><span class="muted">' + new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric' }) + '</span></div>' +
+            (W ? '<div class="quick"><span class="quick-ic">' + ic('plus') + '</span><input id="qt" placeholder="Ajouter pour aujourd\'hui…  (! = priorité, « demain », « lundi »)" autocomplete="off"><select id="qp">' + prodOpts().map(([k, l]) => '<option value="' + esc(k) + '">' + esc(l) + '</option>').join('') + '</select></div>' : '') +
+            (evOf(t0).length ? '<div class="list-card evs">' + evOf(t0).map(evRow).join('') + '</div>' : '') +
+            (late.length ? '<div class="group-h late">En retard <span class="num">' + late.length + '</span><button class="btn sm ghost" id="mvLate" style="margin-left:auto">Tout reporter à aujourd\'hui</button></div><div class="list-card">' + late.map(t => taskRowHTML(t, opts)).join('') + '</div>' : '') +
+            '<div class="list-card" style="margin-top:8px">' + (todayT.map(t => taskRowHTML(t, opts)).join('') || '<div class="empty-sm">Rien de prévu aujourd\'hui. Ajoute une tâche ou tire-en une de la semaine.</div>') +
+              (doneToday.length ? doneToday.map(t => taskRowHTML(t, opts)).join('') : '') + '</div>' +
+            '<div class="sec-h" style="margin-top:24px"><h3>' + ic('cal') + 'Cette semaine</h3><a href="#/planning" class="muted">Planning →</a></div>' +
+            (weekN ? week.filter(w => w[1].length || w[2].length).map(([d, ts, es]) => '<div class="group-h">' + esc(dayName(d)) + ' <span class="num">' + (ts.length + es.length) + '</span></div><div class="list-card">' + es.map(evRow).join('') + ts.map(t => taskRowHTML(t, opts)).join('') + '</div>').join('')
+              : '<div class="list-card"><div class="empty-sm">Rien de daté ces 6 prochains jours.</div></div>') +
           '</div>' +
-          '<div style="display:grid;gap:16px">' +
-            '<div class="card"><div class="sec-h"><h3>7 prochains jours</h3><a href="#/planning" class="muted">Planning →</a></div><div class="list">' + (agenda.length ? agenda.map(e => '<div class="it"><div class="when">' + new Date(e.date + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric' }) + '<small>' + esc(e.start || '') + '</small></div><div class="grow"><b style="font-size:13px">' + esc(e.title) + '</b><div class="muted" style="font-size:12px">' + esc(e.productId ? prodName(e.productId) : '') + '</div></div></div>').join('') : '<div class="muted" style="font-size:13px">Agenda libre.</div>') + '</div></div>' +
+          '<div style="display:grid;gap:16px;align-content:start">' +
+            '<div class="card"><div class="sec-h"><h3>' + ic('bell') + 'Rappels</h3>' + (notif === 'default' ? '<button class="btn sm" id="notifOn">Activer les notifications</button>' : notif === 'denied' ? '<span class="muted" title="Autorise-les dans les réglages du navigateur">notifs bloquées</span>' : '') + '</div>' +
+              (W ? '<div class="rem-add"><input id="rt" placeholder="Me rappeler de…" autocomplete="off"><input id="rw" type="datetime-local" value="' + esc(defaultRemind()) + '"><button class="btn primary sm" id="ra">' + ic('plus') + '</button></div>' : '') +
+              '<div class="rems">' + fired.map(r => remRow(r, true)).join('') + next.map(r => remRow(r, false)).join('') + (rem.length ? '' : '<div class="muted" style="font-size:13px">Aucun rappel. Ajoute-en un ici ou dans une tâche / un créneau (champ « Rappel »).</div>') + '</div></div>' +
             '<div class="card"><div class="sec-h"><h3>À trier</h3><span class="muted">idées, retours, bugs</span></div><div class="list">' + (inbox.length ? inbox.slice(0, 6).map(i => '<div class="it" data-ib="' + esc(i.id) + '"><span class="muted">' + ic(ITEM_KINDS[i.kind][1]) + '</span><div class="grow" style="min-width:0"><b style="font-size:13px">' + esc(i.title) + '</b><div class="muted" style="font-size:12px">' + esc(prodName(i.productId)) + (i.source ? ' · ' + esc(i.source) : '') + '</div></div>' + (Auth.canWrite('products') ? '<button class="icon-btn" data-keep title="Retenir">' + ic('ok') + '</button><button class="icon-btn" data-drop title="Rejeter">' + ic('x') + '</button>' : '') + '</div>').join('') : '<div class="muted" style="font-size:13px">Boîte vide. 👌</div>') + '</div></div>' +
           '</div>' +
         '</div>' +
         '<div class="sec-h" style="margin-top:26px"><h3>Projets</h3><a href="#/products" class="muted">Tous →</a></div><div class="grid prods">' + D.products.filter(p => p.status !== 'abandonné').map(prodCard).join('') + '</div>';
-      bindProdCards(v); bindTaskRows(v, W);
+      bindProdCards(v); bindTaskRows(v, W); bindRemRows(v);
+      v.querySelectorAll('.ev-row[data-e]').forEach(r => r.onclick = () => { const x = byId(D.events, r.dataset.e); if (x) editModal({ col: 'events', title: x.title, fields: evF(), doc: x, required: 'title', section: 'planning' }); });
+      const ml = v.querySelector('#mvLate'); if (ml) ml.onclick = () => safe(() => Promise.all(late.map(t => Store.save('tasks', Object.assign({}, t, { due: t0 })))), 'Reporté à aujourd\'hui');
+      const no = v.querySelector('#notifOn'); if (no) no.onclick = () => Notification.requestPermission().then(() => draw());
+      const ra = v.querySelector('#ra');
+      if (ra) {
+        const addR = () => {
+          const ti = v.querySelector('#rt').value.trim(), at = v.querySelector('#rw').value;
+          if (!ti || !at) return toast('Indique quoi et quand', true);
+          safe(() => Store.save('tasks', { title: ti, productId: '', status: 'todo', priority: 'normale', due: at.slice(0, 10), remind: at, assignee: Auth.me.username }), 'Rappel programmé ' + fmtRemind(at));
+        };
+        ra.onclick = addR; v.querySelector('#rt').onkeydown = e => { if (e.key === 'Enter') addR(); };
+      }
       const qt = v.querySelector('#qt');
       if (qt) qt.onkeydown = async e => {
         if (e.key !== 'Enter' || !qt.value.trim()) return;
         const q = parseQuick(qt.value); qt.value = '';
-        await safe(() => Store.save('tasks', { title: q.title, productId: v.querySelector('#qp').value, status: 'todo', priority: q.priority, due: q.due || t0, assignee: Auth.me.username }), 'Ajoutée à aujourd\'hui');
+        await safe(() => Store.save('tasks', { title: q.title, productId: v.querySelector('#qp').value, status: 'todo', priority: q.priority, due: q.due || t0, assignee: Auth.me.username }), q.due && q.due !== t0 ? 'Ajoutée (' + q.due + ')' : 'Ajoutée à aujourd\'hui');
       };
       v.querySelectorAll('[data-ib]').forEach(r => {
         const it = byId(D.items, r.dataset.ib);
@@ -396,6 +426,67 @@
       });
     }
   };
+
+  // ---------- Rappels ----------
+  const pad = n => String(n).padStart(2, '0');
+  const toLocal = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  const nowLocal = () => toLocal(new Date());
+  function defaultRemind() { const d = new Date(); d.setMinutes(0, 0, 0); d.setHours(d.getHours() + 1); return toLocal(d); }
+  function fmtRemind(at) {
+    const d = at.slice(0, 10), h = at.slice(11, 16);
+    return (d === today() ? 'aujourd\'hui' : d === isoIn(1) ? 'demain' : d === isoIn(-1) ? 'hier' : new Date(d + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })) + ' à ' + h;
+  }
+  function allReminders() {
+    const me = Auth.me.username, out = [];
+    D.tasks.forEach(t => { if (t.remind && t.status !== 'done') out.push({ col: 'tasks', id: t.id, at: t.remind, title: t.title, sub: t.productId ? prodName(t.productId) : '', mine: !t.assignee || t.assignee === me }); });
+    D.events.forEach(e => { if (e.remind) out.push({ col: 'events', id: e.id, at: e.remind, title: e.title, sub: (e.start ? 'créneau à ' + e.start : 'créneau'), mine: true }); });
+    return out.sort((a, b) => a.at.localeCompare(b.at));
+  }
+  function remDoc(key) { const [col, id] = key.split(':'); return { col, doc: byId(D[col], id) }; }
+  function snoozeTo(k) { if (k === 'tm') { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(9, 0, 0, 0); return toLocal(d); } return toLocal(new Date(Date.now() + (+k) * 60000)); }
+  function remAction(key, act) {
+    const { col, doc } = remDoc(key); if (!doc) return;
+    if (act === 'done') return safe(() => Store.save(col, Object.assign({}, doc, { status: 'done', doneAt: Date.now(), remind: '' })), 'Terminé');
+    if (act === 'clear') return safe(() => Store.save(col, Object.assign({}, doc, { remind: '' })), 'Rappel retiré');
+    const at = snoozeTo(act);
+    return safe(() => Store.save(col, Object.assign({}, doc, { remind: at })), 'Rappel repoussé : ' + fmtRemind(at));
+  }
+  function bindRemRows(host) {
+    host.querySelectorAll('[data-r]').forEach(r => {
+      const k = r.dataset.r;
+      r.querySelectorAll('[data-sn]').forEach(b => b.onclick = e => { e.stopPropagation(); remAction(k, b.dataset.sn); closeRemPop(k); });
+      const d = r.querySelector('[data-rd]'); if (d) d.onclick = e => { e.stopPropagation(); remAction(k, 'done'); closeRemPop(k); };
+      const x = r.querySelector('[data-rx]'); if (x) x.onclick = e => { e.stopPropagation(); remAction(k, 'clear'); closeRemPop(k); };
+      r.onclick = () => { const { col, doc } = remDoc(k); if (doc) editModal(col === 'tasks' ? { col, title: doc.title, fields: taskF(), doc, required: 'title', section: 'tasks' } : { col, title: doc.title, fields: evF(), doc, required: 'title', section: 'planning' }); };
+    });
+  }
+  const FIRED = 'vx-fired';
+  function beep() { try { const a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator(), g = a.createGain(); o.frequency.value = 880; g.gain.setValueAtTime(.15, a.currentTime); g.gain.exponentialRampToValueAtTime(.001, a.currentTime + .6); o.connect(g).connect(a.destination); o.start(); o.stop(a.currentTime + .6); } catch (e) {} }
+  function closeRemPop(k) { const p = document.querySelector('.rem-pop[data-r="' + k + '"]'); if (p) p.remove(); }
+  function checkReminders() {
+    if (!Auth.me) return;
+    const now = nowLocal(); let seen; try { seen = JSON.parse(localStorage.getItem(FIRED) || '{}'); } catch (e) { seen = {}; }
+    const due = allReminders().filter(r => r.mine && r.at <= now);
+    document.title = (due.length ? '(' + due.length + ') ' : '') + 'VinX Labs';
+    due.forEach(r => {
+      const key = r.col + ':' + r.id;
+      if (seen[key] === r.at) return;
+      seen[key] = r.at;
+      if (r.at < toLocal(new Date(Date.now() - 864e5))) return; // trop ancien : pas de popup
+      beep();
+      if ('Notification' in window && Notification.permission === 'granted') { try { const n = new Notification('⏰ ' + r.title, { body: fmtRemind(r.at) + (r.sub ? ' · ' + r.sub : ''), icon: 'assets/logo.svg', tag: key }); n.onclick = () => { window.focus(); location.hash = '#/dashboard'; n.close(); }; } catch (e) {} }
+      closeRemPop(key);
+      const p = document.createElement('div'); p.className = 'rem-pop'; p.dataset.r = key;
+      p.innerHTML = '<div class="rem due-now" data-r="' + esc(key) + '"><span class="rem-ic">' + ic('bell') + '</span><div class="grow"><b>' + esc(r.title) + '</b><div class="meta">' + esc(fmtRemind(r.at)) + '</div></div></div><div class="rem-pop-a"><button class="btn sm" data-sn="10">+10 min</button><button class="btn sm" data-sn="60">+1 h</button><button class="btn sm" data-sn="tm">Demain 9h</button>' + (r.col === 'tasks' ? '<button class="btn sm primary" data-rd>Fait</button>' : '<button class="btn sm primary" data-rx>OK</button>') + '<button class="icon-btn" data-cl title="Fermer">' + ic('x') + '</button></div>';
+      document.body.appendChild(p);
+      p.querySelectorAll('[data-sn]').forEach(b => b.onclick = () => { remAction(key, b.dataset.sn); p.remove(); });
+      const d = p.querySelector('[data-rd]'); if (d) d.onclick = () => { remAction(key, 'done'); p.remove(); };
+      const x = p.querySelector('[data-rx]'); if (x) x.onclick = () => { remAction(key, 'clear'); p.remove(); };
+      p.querySelector('[data-cl]').onclick = () => p.remove();
+    });
+    localStorage.setItem(FIRED, JSON.stringify(seen));
+  }
+  setInterval(checkReminders, 20000);
 
   // ---------- Projets (espaces) ----------
   function prodCard(p) {
@@ -477,6 +568,7 @@
     { k: 'status', l: 'Statut', type: 'select', opts: TASK_ST, def: 'todo' },
     { k: 'priority', l: 'Priorité', type: 'select', opts: ['basse', 'normale', 'haute'], def: 'normale' },
     { k: 'start', l: 'Début (pour le Gantt)', type: 'date' }, { k: 'due', l: 'Échéance', type: 'date' },
+    { k: 'remind', l: 'Rappel', type: 'datetime-local' },
     { k: 'assignee', l: 'Pour qui', type: 'select', opts: [['', '—']].concat(D.users.map(u => [u.username, u.name])), def: Auth.me.username },
     { k: 'notes', l: 'Notes', type: 'textarea', full: true }
   ];
@@ -597,6 +689,7 @@
       '<button class="pbtn" data-prio' + (opts.W ? '' : ' disabled') + '>' + prioIcon(t.priority) + '</button>' +
       '<div class="grow"><div class="ttl">' + esc(t.title) + (t.status === 'doing' ? ' <span class="pill-doing">en cours</span>' : '') + '</div>' + (t.notes ? '<div class="meta">' + esc(t.notes.split('\n')[0].slice(0, 100)) + '</div>' : '') + '</div>' +
       (!opts.productId && p ? '<span class="pchip">' + pico(p, 16) + esc(p.name) + '</span>' : '') +
+      (t.remind && !done ? '<span class="due rem-tag" title="Rappel ' + esc(fmtRemind(t.remind)) + '">' + ic('bell') + esc(t.remind.slice(11, 16)) + '</span>' : '') +
       dueLabel(t.due, done) +
       (opts.W && !done ? '<button class="btn sm ghost hover-only" data-go>' + (t.status === 'doing' ? 'Pause' : 'Commencer') + '</button>' : '') + '</div>';
   }
@@ -731,6 +824,7 @@
     { k: 'title', l: 'Titre', full: true }, { k: 'date', l: 'Jour', type: 'date', def: today() },
     { k: 'productId', l: 'Projet', type: 'select', opts: prodOpts() },
     { k: 'start', l: 'Début', type: 'time' }, { k: 'end', l: 'Fin', type: 'time' },
+    { k: 'remind', l: 'Rappel', type: 'datetime-local', full: true },
     { k: 'notes', l: 'Notes', type: 'textarea', full: true }
   ];
   function weekDays(offset) {
@@ -1150,7 +1244,7 @@
     const schedule = () => { cancelAnimationFrame(redraw); redraw = requestAnimationFrame(() => { if (!document.querySelector('.modal') && !isEditingNote()) draw(); else pending = true; }); };
     let pending = false;
     new MutationObserver(() => { if (pending && !document.querySelector('.modal')) { pending = false; draw(); } }).observe(document.body, { childList: true });
-    COLS.forEach(col => Store.subscribe(col, list => { D[col] = list; schedule(); }));
+    COLS.forEach(col => Store.subscribe(col, list => { D[col] = list; schedule(); clearTimeout(window.__vxRem); window.__vxRem = setTimeout(checkReminders, 800); }));
     Accounts.subscribe(list => { D.users = list; schedule(); });
     window.addEventListener('hashchange', route);
     route();

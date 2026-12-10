@@ -37,3 +37,9 @@ Refonte de l'ergonomie, inspirée de Linear (clavier, palette) et Things 3 (Aujo
 
 ## 1.0.0 — 10 déc. 2026
 - Première version : comptes et droits par module repris d'Archi.
+
+## 1.6.0
+
+- Nouvel Accueil : anneau de progression du jour, « Aujourd'hui » (créneaux du jour, en retard avec « Tout reporter à aujourd'hui », tâches du jour et déjà faites), « Cette semaine » jour par jour (tâches + créneaux).
+- Rappels : champ « Rappel » (date + heure) sur les tâches et les créneaux, ajout rapide « Me rappeler de… » sur l'Accueil.
+- À l'heure dite : popup dans l'app avec son, notification du navigateur (si autorisée), compteur dans l'onglet ; actions +10 min, +1 h, Demain 9h, Fait.
