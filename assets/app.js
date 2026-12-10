@@ -342,34 +342,58 @@
   // ---------- Accueil ----------
   VIEWS.dashboard = {
     title: 'Accueil',
-    actions: () => '<button class="btn" id="exR">' + ic('download') + 'Exporter le récap</button>',
-    bind() { $('#exR').onclick = exportRecap; },
     sub: () => 'Salut ' + esc((Auth.profile.name || '').split(' ')[0]) + ' — ' + new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }),
+    actions: () => '<button class="btn" id="exR" title="Fichier Markdown à donner à Claude">' + ic('download') + 'Exporter le récap</button>',
+    bind() { $('#exR').onclick = exportRecap; },
     render(v) {
+      const t0 = today(), W = Auth.canWrite('tasks');
       const open = D.tasks.filter(t => t.status !== 'done');
-      const doing = open.filter(t => t.status === 'doing');
+      const late = open.filter(t => t.due && t.due < t0);
+      let focus = open.filter(t => t.status === 'doing' || (t.due && t.due <= t0));
+      const upcoming = open.filter(t => !focus.includes(t) && t.due).sort((a, b) => a.due.localeCompare(b.due)).slice(0, 5);
+      const prio = { haute: 0, normale: 1, basse: 2 };
+      focus.sort((a, b) => (a.status === 'doing' ? -1 : 0) - (b.status === 'doing' ? -1 : 0) || (prio[a.priority] ?? 1) - (prio[b.priority] ?? 1));
       const bugs = D.items.filter(i => i.kind === 'bug' && i.status !== 'fait' && i.status !== 'rejeté');
       const inbox = D.items.filter(i => i.status === 'nouveau').sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-      const t0 = today(), t7 = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
+      const t7 = isoIn(7);
       const agenda = D.events.filter(e => e.date >= t0 && e.date <= t7).sort((a, b) => (a.date + (a.start || '')).localeCompare(b.date + (b.start || '')));
-      const late = open.filter(t => t.due && t.due < t0);
-      const rev = sum(D.revenues.filter(r => (r.date || '').startsWith(year())), r => r.amount);
-      const exp = sum(D.expenses.filter(r => (r.date || '').startsWith(year())), r => r.amount);
-      const kpi = (l, val, d) => '<div class="card kpi"><div class="l">' + l + '</div><div class="v">' + val + '</div><div class="d">' + d + '</div></div>';
-      const taskRow = t => '<div class="it"><div class="grow"><div style="font-weight:600;font-size:13px">' + esc(t.title) + '</div><div class="muted" style="font-size:12px">' + esc(prodName(t.productId)) + '</div></div>' + (t.due ? '<span class="mono" style="font-size:12px;' + (t.due < t0 ? 'color:var(--err)' : 'color:var(--muted)') + '">' + fdate(t.due) + '</span>' : '') + '</div>';
-      v.innerHTML = '<div class="grid kpis">' +
-          kpi('Projets actifs', D.products.filter(p => p.status === 'en dev' || p.status === 'publié').length, D.products.length + ' au total') +
-          kpi('Tâches ouvertes', open.length, late.length ? '<span style="color:var(--err)">' + late.length + ' en retard</span>' : doing.length + ' en cours') +
-          kpi('Bugs ouverts', bugs.length, bugs.filter(b => b.priority === 'haute').length + ' prioritaires') +
-          (Auth.canRead('finances') ? kpi('Résultat ' + year(), money(rev - exp, false), money(rev, false) + ' de revenus') : kpi('À trier', inbox.length, 'idées et retours nouveaux')) +
+      const doneWeek = D.tasks.filter(t => t.status === 'done' && t.doneAt && t.doneAt > Date.now() - 7 * 864e5).length;
+      const stat = (n, l, cls, href) => '<a class="stat ' + (cls || '') + '"' + (href ? ' href="' + href + '"' : '') + '><b>' + n + '</b><span>' + l + '</span></a>';
+      const opts = { W };
+      v.innerHTML =
+        '<div class="stats-row">' +
+          stat(focus.length, 'au programme aujourd\'hui', '', '#/tasks') +
+          stat(late.length, 'en retard', late.length ? 'warn' : '', '#/tasks') +
+          stat(doneWeek, 'terminées en 7 jours', 'ok', '') +
+          stat(bugs.length, 'bugs ouverts', bugs.some(b => b.priority === 'haute') ? 'warn' : '', '') +
+          stat(inbox.length, 'à trier', '', '') +
         '</div>' +
-        '<div class="grid cols-2" style="margin-top:16px">' +
-          '<div class="card"><h3>En cours & à venir</h3><div class="list">' + ((doing.concat(open.filter(t => t.status === 'todo' && t.due).sort((a, b) => a.due.localeCompare(b.due)))).slice(0, 7).map(taskRow).join('') || '<div class="muted">Rien de prévu. Ajoute une tâche.</div>') + '</div></div>' +
-          '<div class="card"><h3>Les 7 prochains jours</h3><div class="list">' + (agenda.length ? agenda.map(e => '<div class="it"><div class="mono muted" style="font-size:12px;width:78px">' + new Date(e.date + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric' }) + '<br>' + esc(e.start || '') + '</div><div class="grow"><b style="font-size:13px">' + esc(e.title) + '</b><div class="muted" style="font-size:12px">' + esc(e.productId ? prodName(e.productId) : '') + '</div></div></div>').join('') : '<div class="muted">Agenda libre.</div>') + '</div></div>' +
+        '<div class="grid cols-2" style="margin-top:18px;align-items:start">' +
+          '<div>' +
+            '<div class="sec-h"><h3>Aujourd\'hui</h3><span class="muted">' + (focus.length ? focus.length + ' tâche(s)' : '') + '</span></div>' +
+            (W ? '<div class="quick"><span class="quick-ic">' + ic('plus') + '</span><input id="qt" placeholder="Ajouter pour aujourd\'hui…  (! = priorité haute)" autocomplete="off"><select id="qp">' + prodOpts().map(([k, l]) => '<option value="' + esc(k) + '">' + esc(l) + '</option>').join('') + '</select></div>' : '') +
+            '<div class="list-card">' + (focus.map(t => taskRowHTML(t, opts)).join('') || '<div class="empty-sm">Rien de prévu aujourd\'hui. Choisis une tâche ci-dessous ou ajoute-en une.</div>') + '</div>' +
+            (upcoming.length ? '<div class="sec-h" style="margin-top:20px"><h3>À venir</h3><a href="#/tasks" class="muted">Toutes les tâches →</a></div><div class="list-card">' + upcoming.map(t => taskRowHTML(t, opts)).join('') + '</div>' : '') +
+          '</div>' +
+          '<div style="display:grid;gap:16px">' +
+            '<div class="card"><div class="sec-h"><h3>7 prochains jours</h3><a href="#/planning" class="muted">Planning →</a></div><div class="list">' + (agenda.length ? agenda.map(e => '<div class="it"><div class="when">' + new Date(e.date + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric' }) + '<small>' + esc(e.start || '') + '</small></div><div class="grow"><b style="font-size:13px">' + esc(e.title) + '</b><div class="muted" style="font-size:12px">' + esc(e.productId ? prodName(e.productId) : '') + '</div></div></div>').join('') : '<div class="muted" style="font-size:13px">Agenda libre.</div>') + '</div></div>' +
+            '<div class="card"><div class="sec-h"><h3>À trier</h3><span class="muted">idées, retours, bugs</span></div><div class="list">' + (inbox.length ? inbox.slice(0, 6).map(i => '<div class="it" data-ib="' + esc(i.id) + '"><span class="muted">' + ic(ITEM_KINDS[i.kind][1]) + '</span><div class="grow" style="min-width:0"><b style="font-size:13px">' + esc(i.title) + '</b><div class="muted" style="font-size:12px">' + esc(prodName(i.productId)) + (i.source ? ' · ' + esc(i.source) : '') + '</div></div>' + (Auth.canWrite('products') ? '<button class="icon-btn" data-keep title="Retenir">' + ic('ok') + '</button><button class="icon-btn" data-drop title="Rejeter">' + ic('x') + '</button>' : '') + '</div>').join('') : '<div class="muted" style="font-size:13px">Boîte vide. 👌</div>') + '</div></div>' +
+          '</div>' +
         '</div>' +
-        '<h3 style="margin:26px 0 12px;font-size:14px">Projets</h3><div class="grid prods">' + D.products.map(prodCard).join('') + '</div>' +
-        (inbox.length ? '<div class="card" style="margin-top:16px"><h3>Boîte de réception · idées & retours à trier</h3><div class="list">' + inbox.slice(0, 6).map(i => '<div class="it"><span class="muted">' + ic(ITEM_KINDS[i.kind][1]) + '</span><div class="grow"><b style="font-size:13px">' + esc(i.title) + '</b><div class="muted" style="font-size:12px">' + esc(prodName(i.productId)) + (i.source ? ' · ' + esc(i.source) : '') + '</div></div>' + tag(i.kind === 'bug' ? 'haute' : 'nouveau', ITEM_KINDS[i.kind][0]) + '</div>').join('') + '</div></div>' : '');
-      bindProdCards(v);
+        '<div class="sec-h" style="margin-top:26px"><h3>Projets</h3><a href="#/products" class="muted">Tous →</a></div><div class="grid prods">' + D.products.filter(p => p.status !== 'abandonné').map(prodCard).join('') + '</div>';
+      bindProdCards(v); bindTaskRows(v, W);
+      const qt = v.querySelector('#qt');
+      if (qt) qt.onkeydown = async e => {
+        if (e.key !== 'Enter' || !qt.value.trim()) return;
+        const q = parseQuick(qt.value); qt.value = '';
+        await safe(() => Store.save('tasks', { title: q.title, productId: v.querySelector('#qp').value, status: 'todo', priority: q.priority, due: q.due || t0, assignee: Auth.me.username }), 'Ajoutée à aujourd\'hui');
+      };
+      v.querySelectorAll('[data-ib]').forEach(r => {
+        const it = byId(D.items, r.dataset.ib);
+        const k = r.querySelector('[data-keep]'), d = r.querySelector('[data-drop]');
+        if (k) k.onclick = () => safe(() => Store.save('items', Object.assign({}, it, { status: 'retenu' })), 'Retenu');
+        if (d) d.onclick = () => safe(() => Store.save('items', Object.assign({}, it, { status: 'rejeté' })), 'Rejeté');
+      });
     }
   };
 
@@ -380,6 +404,7 @@
     const bugs = D.items.filter(i => i.productId === p.id && i.kind === 'bug' && i.status !== 'fait' && i.status !== 'rejeté').length;
     return '<div class="card prod" data-p="' + esc(p.id) + '"><div class="hd">' + pico(p) + '<div style="min-width:0;flex:1"><b>' + esc(p.name) + '</b><div class="muted" style="font-size:12px">' + esc(p.kind || '') + (p.version ? ' · v' + esc(p.version) : '') + '</div></div>' + tag(p.status) + '</div>' +
       '<div class="dim" style="font-size:13px;min-height:20px">' + esc(p.pitch || '') + '</div>' +
+      (function () { const all = D.tasks.filter(t => t.productId === p.id), dn = all.filter(t => t.status === 'done').length; return all.length ? '<div class="bar" style="margin-top:12px" title="' + dn + '/' + all.length + ' tâches faites"><i style="width:' + Math.round(dn / all.length * 100) + '%"></i></div>' : ''; })() +
       '<div class="stats"><span><b>' + ot + '</b> tâches</span><span><b>' + ideas + '</b> idées/retours</span><span><b>' + bugs + '</b> bugs</span></div></div>';
   }
   const bindProdCards = v => v.querySelectorAll('[data-p]').forEach(c => c.onclick = () => { location.hash = '#/products/' + c.dataset.p; });
@@ -412,7 +437,8 @@
     const p = prod(id);
     if (!p) { v.innerHTML = '<div class="card empty">Projet introuvable. <a href="#/products">Retour</a></div>'; return; }
     $('#title').innerHTML = '<span style="display:inline-flex;gap:12px;align-items:center">' + pico(p, 30) + esc(p.name) + '</span>';
-    $('#subtitle').innerHTML = '<a href="#/products" class="muted" style="text-decoration:none">← Projets</a> · ' + esc(p.kind || '') + ' · ' + esc(p.status);
+    const pt = D.tasks.filter(t => t.productId === id), pdone = pt.filter(t => t.status === 'done').length;
+    $('#subtitle').innerHTML = '<span class="crumbs"><a href="#/products">Projets</a> / ' + esc(p.name) + '</span> ' + tag(p.status) + (p.version ? ' <span class="vx-ver">v' + esc(p.version) + '</span>' : '') + (pt.length ? ' <span class="mini-prog" title="' + pdone + '/' + pt.length + ' tâches faites"><span class="bar"><i style="width:' + Math.round(pdone / pt.length * 100) + '%"></i></span>' + Math.round(pdone / pt.length * 100) + '%</span>' : '');
     const W = Auth.canWrite('products');
     $('#actions').innerHTML = (W ? '<button class="btn" id="imP">' + ic('upload') + 'Importer CSV</button><button class="btn" id="editP">Modifier le projet</button>' : '');
     const imP = $('#imP'); if (imP) imP.onclick = () => importCSVModal(id);
@@ -454,41 +480,89 @@
     { k: 'assignee', l: 'Pour qui', type: 'select', opts: [['', '—']].concat(D.users.map(u => [u.username, u.name])), def: Auth.me.username },
     { k: 'notes', l: 'Notes', type: 'textarea', full: true }
   ];
-  function renderTaskList(v, { productId }) {
-    const W = Auth.canWrite('tasks');
-    const showDone = !!ui.filter.showDone;
-    const fp = productId != null ? productId : (ui.filter.taskProd || '');
-    const list = D.tasks.filter(t => (!fp || t.productId === fp));
-    const prio = { haute: 0, normale: 1, basse: 2 };
-    const sort = a => a.sort((x, y) => (prio[x.priority] ?? 1) - (prio[y.priority] ?? 1) || (x.due || '9').localeCompare(y.due || '9'));
-    const row = t => '<div class="row' + (t.status === 'done' ? ' done' : '') + '" data-t="' + esc(t.id) + '">' +
-      '<button class="tick' + (t.status === 'done' ? ' on' : '') + '" data-chk title="Terminer"' + (W ? '' : ' disabled') + '>' + (t.status === 'done' ? ic('ok') : '') + '</button>' +
-      '<div class="grow"><div class="ttl">' + esc(t.title) + '</div><div class="meta">' + (productId ? '' : esc(prodName(t.productId))) + (t.due ? (productId ? '' : ' · ') + '<span class="mono" style="' + (t.status !== 'done' && t.due < today() ? 'color:var(--err)' : '') + '">' + fdate(t.due) + '</span>' : '') + '</div></div>' +
-      (t.priority === 'haute' ? tag('haute') : '') +
-      (W && t.status !== 'done' ? '<button class="btn sm ghost" data-go title="Passer en cours / à faire">' + (t.status === 'doing' ? 'Mettre en pause' : 'Commencer') + '</button>' : '') + '</div>';
-    const groups = [['doing', 'En cours'], ['todo', 'À faire']].concat(showDone ? [['done', 'Fait']] : []);
-    v.innerHTML = (W ? '<div class="quick"><input id="qt" placeholder="Nouvelle tâche… (Entrée pour ajouter)">' + (productId ? '' : '<select id="qp">' + prodOpts().map(([k, l]) => '<option value="' + esc(k) + '"' + (k === fp ? ' selected' : '') + '>' + esc(l) + '</option>').join('') + '</select>') + '<button class="btn primary" id="qa">' + ic('plus') + '</button></div>' : '') +
-      '<div class="toolbar">' + (productId ? '' : '<select id="fp"><option value="">Tous les projets</option>' + D.products.map(p => '<option value="' + esc(p.id) + '"' + (fp === p.id ? ' selected' : '') + '>' + esc(p.name) + '</option>').join('') + '</select>') +
-      '<label class="dim" style="display:flex;gap:6px;align-items:center;font-size:13px;cursor:pointer"><input type="checkbox" id="sd" style="width:auto"' + (showDone ? ' checked' : '') + '> Afficher les tâches faites (' + list.filter(t => t.status === 'done').length + ')</label></div>' +
-      groups.map(([k, l]) => { const g = sort(list.filter(t => t.status === k)); return '<div class="group-h">' + l + ' <span class="num">' + g.length + '</span></div><div class="table-wrap">' + (g.map(row).join('') || '<div class="row muted" style="cursor:default">—</div>') + '</div>'; }).join('');
-    const rerender = () => renderTaskList(v, { productId });
-    const add = async () => {
-      const inp = v.querySelector('#qt'); const title = inp.value.trim(); if (!title) return;
-      await safe(() => Store.save('tasks', { title, productId: productId || (v.querySelector('#qp') || {}).value || '', status: 'todo', priority: 'normale', assignee: Auth.me.username }));
-      ui.filter.taskProd = productId ? ui.filter.taskProd : ((v.querySelector('#qp') || {}).value || '');
-      setTimeout(() => { const q = document.querySelector('#qt'); if (q) q.focus(); }, 30);
-    };
-    if (W) { v.querySelector('#qa').onclick = add; v.querySelector('#qt').onkeydown = e => { if (e.key === 'Enter') add(); }; }
-    const fps = v.querySelector('#fp'); if (fps) fps.onchange = e => { ui.filter.taskProd = e.target.value; rerender(); };
-    v.querySelector('#sd').onchange = e => { ui.filter.showDone = e.target.checked; rerender(); };
+  // ---------- Tâches : liste façon Things/Linear ----------
+  // Ajout rapide : « Appeler X demain ! » → date = demain, priorité haute.
+  const DAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+  const isoIn = n => { const d = new Date(); d.setHours(12); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+  function parseQuick(txt) {
+    let title = ' ' + txt.trim() + ' ', priority = 'normale', due = '';
+    if (/\s!{1,3}(?=\s)/.test(title)) { priority = 'haute'; title = title.replace(/\s!{1,3}(?=\s)/g, ' '); }
+    const rules = [[/\s(aujourd'hui|auj|today)(?=\s)/i, () => isoIn(0)], [/\s(demain)(?=\s)/i, () => isoIn(1)], [/\s(après-demain|apres-demain)(?=\s)/i, () => isoIn(2)], [/\s(semaine pro(?:chaine)?)(?=\s)/i, () => isoIn(7)]];
+    for (const [re, f] of rules) if (re.test(title)) { due = f(); title = title.replace(re, ' '); break; }
+    if (!due) {
+      const m = title.match(/\s(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?=\s)/i);
+      if (m) { const target = DAYS.indexOf(m[1].toLowerCase()); let n = (target - new Date().getDay() + 7) % 7 || 7; due = isoIn(n); title = title.replace(m[0], ' '); }
+      const dm = title.match(/\s(\d{1,2})\/(\d{1,2})(?=\s)/);
+      if (dm) { const y = new Date().getFullYear(); let d = y + '-' + dm[2].padStart(2, '0') + '-' + dm[1].padStart(2, '0'); if (d < today()) d = (y + 1) + d.slice(4); due = d; title = title.replace(dm[0], ' '); }
+    }
+    return { title: title.replace(/\s+/g, ' ').trim(), priority, due };
+  }
+  const PRIO_NEXT = { basse: 'normale', normale: 'haute', haute: 'basse' };
+  const prioIcon = p => '<span class="prio p-' + (p || 'normale') + '" title="Priorité ' + esc(p || 'normale') + ' (clic pour changer)"><i></i><i></i><i></i></span>';
+  function dueLabel(d, done) {
+    if (!d) return '';
+    const t = today(), tm = isoIn(1);
+    const txt = d === t ? 'Aujourd\'hui' : d === tm ? 'Demain' : d === isoIn(-1) ? 'Hier' : new Date(d + 'T12:00').toLocaleDateString('fr-FR', { weekday: d <= isoIn(6) && d > t ? 'long' : undefined, day: 'numeric', month: 'short' });
+    return '<span class="due' + (!done && d < t ? ' late' : !done && d === t ? ' today' : '') + '">' + ic('cal') + esc(txt) + '</span>';
+  }
+  function taskRowHTML(t, opts) {
+    const done = t.status === 'done', p = prod(t.productId);
+    return '<div class="row task-row' + (done ? ' done' : '') + (t.status === 'doing' ? ' doing' : '') + '" data-t="' + esc(t.id) + '">' +
+      '<button class="tick' + (done ? ' on' : '') + '" data-chk title="Terminer"' + (opts.W ? '' : ' disabled') + '>' + (done ? ic('ok') : '') + '</button>' +
+      '<button class="pbtn" data-prio' + (opts.W ? '' : ' disabled') + '>' + prioIcon(t.priority) + '</button>' +
+      '<div class="grow"><div class="ttl">' + esc(t.title) + (t.status === 'doing' ? ' <span class="pill-doing">en cours</span>' : '') + '</div>' + (t.notes ? '<div class="meta">' + esc(t.notes.split('\n')[0].slice(0, 100)) + '</div>' : '') + '</div>' +
+      (!opts.productId && p ? '<span class="pchip">' + pico(p, 16) + esc(p.name) + '</span>' : '') +
+      dueLabel(t.due, done) +
+      (opts.W && !done ? '<button class="btn sm ghost hover-only" data-go>' + (t.status === 'doing' ? 'Pause' : 'Commencer') + '</button>' : '') + '</div>';
+  }
+  function bindTaskRows(v, W) {
     v.querySelectorAll('[data-t]').forEach(r => {
-      const t = byId(D.tasks, r.dataset.t);
+      const t = byId(D.tasks, r.dataset.t); if (!t) return;
       r.onclick = e => {
-        if (e.target.closest('[data-chk]')) { if (W) safe(() => Store.save('tasks', Object.assign({}, t, { status: t.status === 'done' ? 'todo' : 'done', doneAt: Date.now() }))); return; }
+        if (e.target.closest('[data-chk]')) { if (W) { r.classList.add('done'); safe(() => Store.save('tasks', Object.assign({}, t, { status: t.status === 'done' ? 'todo' : 'done', doneAt: Date.now() }))); } return; }
+        if (e.target.closest('[data-prio]')) { if (W) safe(() => Store.save('tasks', Object.assign({}, t, { priority: PRIO_NEXT[t.priority || 'normale'] }))); return; }
         if (e.target.closest('[data-go]')) { safe(() => Store.save('tasks', Object.assign({}, t, { status: t.status === 'doing' ? 'todo' : 'doing' }))); return; }
         editModal({ col: 'tasks', title: t.title, fields: taskF(), doc: t, required: 'title', section: 'tasks' });
       };
     });
+  }
+  function renderTaskList(v, { productId }) {
+    const W = Auth.canWrite('tasks');
+    const showDone = !!ui.filter.showDone;
+    const fp = productId != null ? productId : (ui.filter.taskProd || '');
+    const list = D.tasks.filter(t => (!fp || (fp === '__none' ? !t.productId : t.productId === fp)));
+    const prio = { haute: 0, normale: 1, basse: 2 };
+    const sort = a => a.sort((x, y) => (x.due || '9').localeCompare(y.due || '9') || (prio[x.priority] ?? 1) - (prio[y.priority] ?? 1));
+    const t0 = today(), w = isoIn(7);
+    const open = list.filter(t => t.status !== 'done');
+    const groups = [
+      ['En cours', open.filter(t => t.status === 'doing')],
+      ['En retard', open.filter(t => t.status !== 'doing' && t.due && t.due < t0), 'late'],
+      ['Aujourd\'hui', open.filter(t => t.status !== 'doing' && t.due === t0)],
+      ['7 prochains jours', open.filter(t => t.status !== 'doing' && t.due > t0 && t.due <= w)],
+      ['Plus tard', open.filter(t => t.status !== 'doing' && t.due > w)],
+      ['Sans date', open.filter(t => t.status !== 'doing' && !t.due)]
+    ].filter(g => g[1].length);
+    if (showDone) groups.push(['Fait', list.filter(t => t.status === 'done').sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0))]);
+    const opts = { W, productId };
+    v.innerHTML = (W ? '<div class="quick"><span class="quick-ic">' + ic('plus') + '</span><input id="qt" placeholder="Ajouter une tâche…  ex. « Corriger l\'export demain ! »" autocomplete="off">' + (productId ? '' : '<select id="qp">' + prodOpts().map(([k, l]) => '<option value="' + esc(k) + '"' + (k === fp ? ' selected' : '') + '>' + esc(l) + '</option>').join('') + '</select>') + '</div><div class="quick-hint" id="qh">Astuces : <b>!</b> = priorité haute · <b>aujourd\'hui</b>, <b>demain</b>, <b>lundi</b>, <b>24/12</b> = date</div>' : '') +
+      '<div class="toolbar">' + (productId ? '' : '<div class="seg" id="fpSeg"><button data-p="" class="' + (!fp ? 'on' : '') + '">Tous</button>' + D.products.map(p => '<button data-p="' + esc(p.id) + '" class="' + (fp === p.id ? 'on' : '') + '">' + esc(p.name) + '</button>').join('') + '<button data-p="__none" class="' + (fp === '__none' ? 'on' : '') + '">Général</button></div>') +
+      '<span style="flex:1"></span><label class="dim switch"><input type="checkbox" id="sd"' + (showDone ? ' checked' : '') + '> Tâches faites (' + list.filter(t => t.status === 'done').length + ')</label></div>' +
+      (groups.length ? groups.map(([l, g, cls]) => '<div class="group-h ' + (cls || '') + '">' + l + ' <span class="num">' + g.length + '</span></div><div class="list-card">' + sort(g).map(t => taskRowHTML(t, opts)).join('') + '</div>').join('')
+        : '<div class="card empty">' + ic('check') + '<div style="margin-top:8px">Rien à faire ici. Ajoute une tâche ci-dessus.</div></div>');
+    const rerender = () => renderTaskList(v, { productId });
+    const add = async () => {
+      const inp = v.querySelector('#qt'); if (!inp.value.trim()) return;
+      const q = parseQuick(inp.value); if (!q.title) return;
+      const pid = productId || (v.querySelector('#qp') || {}).value || '';
+      inp.value = '';
+      await safe(() => Store.save('tasks', { title: q.title, productId: pid, status: 'todo', priority: q.priority, due: q.due, assignee: Auth.me.username }), 'Tâche ajoutée' + (q.due ? ' · ' + fdate(q.due) : ''));
+    };
+    if (W) { v.querySelector('#qt').onkeydown = e => { if (e.key === 'Enter') add(); }; }
+    v.querySelectorAll('#fpSeg [data-p]').forEach(b => b.onclick = () => { ui.filter.taskProd = b.dataset.p; rerender(); });
+    if (fp === '__none') { /* filtre « Général » */ }
+    v.querySelector('#sd').onchange = e => { ui.filter.showDone = e.target.checked; rerender(); };
+    bindTaskRows(v, W);
   }
   VIEWS.tasks = {
     title: 'Tâches', sub: () => D.tasks.filter(t => t.status !== 'done').length + ' ouvertes · ' + D.tasks.filter(t => t.status === 'doing').length + ' en cours',
@@ -781,6 +855,123 @@
     }
   };
 
+  // ======================= ERGONOMIE : palette, raccourcis, création rapide =======================
+  // Création rapide depuis n'importe où (bouton « Nouveau », palette, raccourcis C / I / B / P).
+  function quickCreate(kind, preset) {
+    const pid = preset && preset.productId != null ? preset.productId : (current.section === 'products' && current.params[0]) || '';
+    if (kind === 'task') return editModal({ col: 'tasks', title: 'Tâche', fields: taskF(), doc: { productId: pid, assignee: Auth.me.username }, required: 'title', section: 'tasks' });
+    if (kind === 'project') return editModal({ col: 'products', title: 'Projet', fields: PROD_F, required: 'name', section: 'products' });
+    if (kind === 'event') return editModal({ col: 'events', title: 'Créneau', fields: evF(), doc: { productId: pid }, required: 'title', section: 'planning' });
+    if (!D.products.length) return toast('Crée d\'abord un projet', true);
+    const fields = [
+      { k: 'title', l: 'Titre', full: true },
+      { k: 'productId', l: 'Projet', type: 'select', opts: D.products.map(p => [p.id, p.name]) },
+      { k: 'kind', l: 'Type', type: 'select', opts: Object.entries(ITEM_KINDS).map(([k, x]) => [k, x[0]]) },
+      { k: 'priority', l: 'Priorité', type: 'select', opts: ['basse', 'normale', 'haute'], def: kind === 'bug' ? 'haute' : 'normale' },
+      { k: 'source', l: 'Source (qui / où)' }, { k: 'body', l: 'Détails', type: 'textarea', full: true }
+    ];
+    editModal({ col: 'items', title: kind === 'bug' ? 'Bug' : 'Idée ou retour', fields, doc: { productId: pid || D.products[0].id, kind, status: 'nouveau' }, required: 'title', section: 'products' });
+  }
+  function newMenu(anchor) {
+    const old = document.querySelector('.pop'); if (old) { old.remove(); return; }
+    const can = s => Auth.canWrite(s);
+    const items = [['task', 'Tâche', 'check', 'C', can('tasks')], ['idea', 'Idée / retour', 'bulb', 'I', can('products')], ['bug', 'Bug', 'bug', 'B', can('products')], ['event', 'Créneau', 'cal', '', can('planning')], ['project', 'Projet', 'box', 'P', can('products')]].filter(x => x[4]);
+    const r = anchor.getBoundingClientRect();
+    const pop = document.createElement('div'); pop.className = 'pop';
+    pop.style.cssText = 'left:' + r.left + 'px;top:' + (r.bottom + 6) + 'px;width:' + Math.max(r.width, 220) + 'px';
+    pop.innerHTML = items.map(([k, l, i, kb]) => '<button data-k="' + k + '">' + ic(i) + l + (kb ? '<kbd>' + kb + '</kbd>' : '') + '</button>').join('');
+    document.body.appendChild(pop);
+    pop.onclick = e => { const b = e.target.closest('[data-k]'); if (b) { pop.remove(); quickCreate(b.dataset.k); } };
+    setTimeout(() => document.addEventListener('click', function off(e) { if (!pop.contains(e.target)) { pop.remove(); document.removeEventListener('click', off); } }), 0);
+  }
+
+  // Palette de commandes (Ctrl+K) — navigation + actions + recherche globale
+  function openPalette() {
+    if (document.querySelector('.cmdk')) return;
+    const nav = navItems().filter(i => i.key).map(i => ({ g: 'Aller à', l: i.label, i: i.icon, run: () => { location.hash = '#/' + i.key; } }));
+    const acts = [
+      Auth.canWrite('tasks') && { g: 'Créer', l: 'Nouvelle tâche', i: 'plus', k: 'C', run: () => quickCreate('task') },
+      Auth.canWrite('products') && { g: 'Créer', l: 'Nouvelle idée / retour', i: 'bulb', k: 'I', run: () => quickCreate('idea') },
+      Auth.canWrite('products') && { g: 'Créer', l: 'Signaler un bug', i: 'bug', k: 'B', run: () => quickCreate('bug') },
+      Auth.canWrite('products') && { g: 'Créer', l: 'Nouveau projet', i: 'box', k: 'P', run: () => quickCreate('project') },
+      Auth.canWrite('planning') && { g: 'Créer', l: 'Nouveau créneau', i: 'cal', run: () => quickCreate('event') },
+      { g: 'Actions', l: 'Exporter le récap (pour Claude)', i: 'download', run: exportRecap },
+      { g: 'Actions', l: 'Changer de thème', i: 'sun', run: toggleTheme },
+      { g: 'Actions', l: 'Raccourcis clavier', i: 'key', k: '?', run: shortcutsHelp }
+    ].filter(Boolean);
+    const projs = D.products.map(p => ({ g: 'Projets', l: p.name, html: pico(p, 18), run: () => { location.hash = '#/products/' + p.id; } }));
+    const searchables = () => [].concat(
+      D.tasks.filter(t => t.status !== 'done').map(t => ({ g: 'Tâches', l: t.title, sub: prodName(t.productId), i: 'check', run: () => editModal({ col: 'tasks', title: t.title, fields: taskF(), doc: t, required: 'title', section: 'tasks' }) })),
+      D.items.map(it => ({ g: ITEM_KINDS[it.kind][0] + 's', l: it.title, sub: prodName(it.productId), i: ITEM_KINDS[it.kind][1], run: () => { location.hash = '#/products/' + it.productId + '/' + (it.kind === 'bug' ? 'bugs' : 'ideas'); } })),
+      D.notes.map(n => ({ g: 'Notes', l: n.title, sub: prodName(n.productId), i: 'file', run: () => { ui.note[n.productId] = n.id; location.hash = '#/products/' + n.productId + '/notes'; } }))
+    );
+    const ov = document.createElement('div'); ov.className = 'cmdk';
+    ov.innerHTML = '<div class="cmdk-box"><div class="cmdk-in">' + ic('search') + '<input placeholder="Rechercher ou lancer une action…" autocomplete="off"><kbd>Échap</kbd></div><div class="cmdk-list"></div></div>';
+    document.body.appendChild(ov);
+    const inp = ov.querySelector('input'), listEl = ov.querySelector('.cmdk-list');
+    let shown = [], sel = 0;
+    const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+    const render = () => {
+      const q = norm(inp.value.trim());
+      const pool = q ? acts.concat(projs, nav, searchables()) : acts.concat(projs, nav);
+      shown = (q ? pool.filter(x => norm(x.l + ' ' + (x.sub || '')).includes(q)) : pool).slice(0, 40);
+      sel = Math.min(sel, Math.max(0, shown.length - 1));
+      let g = '';
+      listEl.innerHTML = shown.map((x, i) => (x.g !== g ? '<div class="cmdk-g">' + esc(g = x.g) + '</div>' : '') + '<div class="cmdk-it' + (i === sel ? ' on' : '') + '" data-i="' + i + '">' + (x.html || ic(x.i)) + '<span class="grow">' + esc(x.l) + (x.sub ? ' <span class="muted">· ' + esc(x.sub) + '</span>' : '') + '</span>' + (x.k ? '<kbd>' + x.k + '</kbd>' : '') + '</div>').join('') || '<div class="cmdk-empty">Aucun résultat</div>';
+      const on = listEl.querySelector('.on'); if (on) on.scrollIntoView({ block: 'nearest' });
+    };
+    const close = () => ov.remove();
+    const go = i => { const x = shown[i]; if (!x) return; close(); x.run(); };
+    inp.oninput = () => { sel = 0; render(); };
+    inp.onkeydown = e => {
+      if (e.key === 'ArrowDown') { sel = Math.min(sel + 1, shown.length - 1); render(); e.preventDefault(); }
+      else if (e.key === 'ArrowUp') { sel = Math.max(sel - 1, 0); render(); e.preventDefault(); }
+      else if (e.key === 'Enter') go(sel);
+      else if (e.key === 'Escape') close();
+    };
+    listEl.onclick = e => { const it = e.target.closest('[data-i]'); if (it) go(+it.dataset.i); };
+    ov.onmousedown = e => { if (e.target === ov) close(); };
+    render(); inp.focus();
+  }
+  function toggleTheme() { const t = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light'; document.documentElement.dataset.theme = t; localStorage.setItem('vx-theme', t); }
+  function shortcutsHelp() {
+    const rows = [['Ctrl K', 'Palette : rechercher, naviguer, créer'], ['C', 'Nouvelle tâche'], ['I', 'Nouvelle idée / retour'], ['B', 'Signaler un bug'], ['P', 'Nouveau projet'], ['/', 'Aller au champ d\'ajout rapide'], ['G puis A', 'Accueil'], ['G puis P', 'Projets'], ['G puis T', 'Tâches'], ['G puis L', 'Planning'], ['G puis F', 'Finances'], ['?', 'Cette aide']];
+    modal({ title: 'Raccourcis clavier', width: 440, body: '<div class="list">' + rows.map(([k, l]) => '<div class="it"><span class="grow">' + l + '</span>' + k.split(' ').map(x => x === 'puis' ? '<span class="muted" style="font-size:12px">puis</span>' : '<kbd>' + x + '</kbd>').join(' ') + '</div>').join('') + '</div>' });
+  }
+  let gPending = 0;
+  document.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openPalette(); return; }
+    const tg = e.target, typing = tg && (tg.tagName === 'INPUT' || tg.tagName === 'TEXTAREA' || tg.tagName === 'SELECT' || tg.isContentEditable);
+    if (typing || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('.modal,.cmdk') || !Auth.me) return;
+    const k = e.key.toLowerCase();
+    if (gPending && Date.now() - gPending < 1200) {
+      gPending = 0;
+      const map = { a: 'dashboard', p: 'products', t: 'tasks', l: 'planning', f: 'finances', e: 'team' };
+      if (map[k]) { location.hash = '#/' + map[k]; e.preventDefault(); }
+      return;
+    }
+    if (k === 'g') { gPending = Date.now(); return; }
+    if (k === 'c' && Auth.canWrite('tasks')) { e.preventDefault(); quickCreate('task'); }
+    else if (k === 'i' && Auth.canWrite('products')) { e.preventDefault(); quickCreate('idea'); }
+    else if (k === 'b' && Auth.canWrite('products')) { e.preventDefault(); quickCreate('bug'); }
+    else if (k === 'p' && Auth.canWrite('products')) { e.preventDefault(); quickCreate('project'); }
+    else if (k === '/') { const q = document.querySelector('#qt,#qi,#q'); if (q) { e.preventDefault(); q.focus(); } }
+    else if (e.key === '?') shortcutsHelp();
+  });
+
+  // Barre latérale : liste des projets (façon Linear/Notion)
+  function renderSideProjects() {
+    const el = $('#sideProj'); if (!el) return;
+    if (!Auth.canRead('products')) { el.innerHTML = ''; return; }
+    const act = current.section === 'products' ? current.params[0] : null;
+    const order = { 'en dev': 0, 'publié': 1, 'idée': 2, 'en pause': 3, 'abandonné': 4 };
+    const ps = [...D.products].sort((a, b) => (order[a.status] ?? 5) - (order[b.status] ?? 5) || a.name.localeCompare(b.name));
+    el.innerHTML = '<div class="sep">Projets' + (Auth.canWrite('products') ? '<button class="icon-btn sm" id="sideNewP" title="Nouveau projet (P)">' + ic('plus') + '</button>' : '') + '</div>' +
+      ps.map(p => { const n = D.tasks.filter(t => t.productId === p.id && t.status !== 'done').length; return '<a href="#/products/' + esc(p.id) + '" class="' + (act === p.id ? 'on' : '') + (p.status === 'en pause' || p.status === 'abandonné' ? ' faded' : '') + '">' + pico(p, 18) + '<span class="grow">' + esc(p.name) + '</span>' + (n ? '<span class="cnt">' + n + '</span>' : '') + '</a>'; }).join('') +
+      (!ps.length ? '<div class="muted" style="font-size:12px;padding:4px 10px">Aucun projet</div>' : '');
+    const b = $('#sideNewP'); if (b) b.onclick = e => { e.preventDefault(); quickCreate('project'); };
+  }
+
   // ======================= SHELL =======================
   function navItems() {
     const items = MODULES.filter(m => Auth.canRead(m.key)).map(m => ({ key: m.key, label: m.label, icon: m.icon }));
@@ -790,16 +981,23 @@
   function renderShell() {
     const p = Auth.profile;
     $('#brandName').innerHTML = esc(CFG.company.name) + '<span class="vx-ver" title="Version de VinX Labs">v' + esc(window.VX_VERSION || '') + '</span><small>Studio</small>';
-    $('#nav').innerHTML = navItems().map(i => i.sep ? '<div class="sep">' + esc(i.sep) + '</div>' : '<a href="#/' + i.key + '" data-k="' + i.key + '">' + ic(i.icon) + esc(i.label) + '</a>').join('');
+    const main = navItems(), admin = main.findIndex(i => i.sep);
+    const link = i => '<a href="#/' + i.key + '" data-k="' + i.key + '">' + ic(i.icon) + esc(i.label) + '</a>';
+    $('#nav').innerHTML = '<div class="side-actions"><button class="btn new-btn" id="newBtn">' + ic('plus') + 'Nouveau</button><button class="btn search-btn" id="cmdBtn" title="Rechercher (Ctrl K)">' + ic('search') + '<kbd>Ctrl K</kbd></button></div>' +
+      (admin < 0 ? main : main.slice(0, admin)).map(link).join('') + '<div id="sideProj"></div>' +
+      (admin < 0 ? '' : '<div class="sep">Administration</div>' + main.slice(admin + 1).map(link).join(''));
+    $('#newBtn').onclick = e => { e.stopPropagation(); newMenu($('#newBtn')); };
+    $('#cmdBtn').onclick = openPalette;
     $('#me').innerHTML = '<div class="av">' + esc(initials(p.name)) + '</div><div><div class="n">' + esc(p.name) + '</div><div class="t">' + esc(p.title || (p.role === 'admin' ? 'Administrateur' : 'Membre')) + '</div></div>' +
-      '<div class="menu" id="meMenu"><button data-m="theme">' + ic('sun') + 'Changer de thème</button><button data-m="pw">' + ic('key') + 'Changer mon mot de passe</button><button data-m="out">' + ic('out') + 'Se déconnecter</button></div>';
+      '<div class="menu" id="meMenu"><button data-m="theme">' + ic('sun') + 'Changer de thème</button><button data-m="keys">' + ic('key') + 'Raccourcis clavier</button><button data-m="pw">' + ic('key') + 'Changer mon mot de passe</button><button data-m="out">' + ic('out') + 'Se déconnecter</button></div>';
     $('#me').onclick = e => { if (!e.target.closest('.menu')) $('#meMenu').classList.toggle('open'); };
     document.addEventListener('click', e => { if (!e.target.closest('#me')) { const mm = $('#meMenu'); if (mm) mm.classList.remove('open'); } });
     $('#meMenu').onclick = e => {
       const b = e.target.closest('button'); if (!b) return;
       $('#meMenu').classList.remove('open');
       if (b.dataset.m === 'out') Auth.logout();
-      if (b.dataset.m === 'theme') { const t = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light'; document.documentElement.dataset.theme = t; localStorage.setItem('vx-theme', t); }
+      if (b.dataset.m === 'theme') toggleTheme();
+      if (b.dataset.m === 'keys') shortcutsHelp();
       if (b.dataset.m === 'pw') pwModal();
     };
     $('#burger').innerHTML = ic('menu');
@@ -827,7 +1025,7 @@
     const v = $('#view');
     if (!key) { $('#title').textContent = 'Aucun accès'; $('#subtitle').textContent = ''; $('#actions').innerHTML = ''; v.innerHTML = '<div class="card empty">Ton compte n\'a encore accès à aucun module. Demande l\'accès à un administrateur.</div>'; return; }
     current = { section: key, view: VIEWS[key], params: key === parts[0] ? parts.slice(1) : [] };
-    document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('on', a.dataset.k === key));
+    document.querySelectorAll('#nav a[data-k]').forEach(a => a.classList.toggle('on', a.dataset.k === key && !(key === 'products' && current.params[0])));
     draw();
   }
   function draw() {
@@ -842,9 +1040,10 @@
     if (view.bind) view.bind();
     const v = $('#view');
     // garde le focus de recherche lors d'un rafraîchissement temps réel
-    const focused = document.activeElement && document.activeElement.id === 'q';
+    const ae = document.activeElement, fid = ae && ae.id && v.contains(ae) && /^(INPUT|TEXTAREA)$/.test(ae.tagName) ? ae.id : null, fval = fid ? ae.value : '';
     view.render(v, current.params || []);
-    if (focused) { const q = $('#q'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }
+    renderSideProjects();
+    if (fid) { const q = document.getElementById(fid); if (q) { q.value = fval; q.focus(); try { q.setSelectionRange(fval.length, fval.length); } catch (e) {} } }
   }
 
   // ---------------- Démarrage ----------------
