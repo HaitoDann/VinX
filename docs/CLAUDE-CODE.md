@@ -29,6 +29,15 @@ VinX comme tableau de bord et Claude Code comme copilote dans chaque dépôt.
    source = ce qui bloque) ; les tâches et idées s'ajoutent.
    Sans CSV : bouton **Je m'arrête** et tu remplis les 3 champs toi-même.
 
+## Faire corriger tout un projet par Claude (état JSON)
+
+1. Espace du projet → **Exporter l'état** → Copier (ou Télécharger .json).
+2. Dans Claude Code : colle-le avec ta demande, ex. « Réorganise mes tâches pour viser la 1.0.2, supprime les doublons, ajoute ce qui manque ».
+3. Claude renvoie le JSON complet mis à jour.
+4. VinX → **Importer l'état** → colle sa réponse : l'aperçu montre chaque ajout (+), modification (~) et suppression (−) avant d'appliquer.
+
+Règles (rappelées dans le fichier) : garder les `id` existants, pas d'`id` pour un nouvel élément, un élément retiré du fichier est supprimé.
+
 ## GitHub dans VinX
 
 - Mets l'URL GitHub dans le champ **Dépôt** de chaque projet (« Modifier le projet »).

@@ -436,3 +436,8 @@ a.stat[href]:hover{transform:translateY(-1px)}
 .rot-row:hover{background:var(--surface-2)}.rot-row.on{background:var(--accent-soft)}
 .rot-row b{font-size:13.5px}.rot-row .meta{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pick-card{margin-bottom:18px;border:1px dashed var(--accent)}
+
+/* ---- v1.8 état du projet ---- */
+.st-prev{max-height:260px;overflow:auto}
+.st-op{width:22px;height:22px;border-radius:6px;display:grid;place-items:center;font-weight:700;flex:none;background:var(--surface-2)}
+.st-op.ok{color:var(--ok)}.st-op.info{color:var(--info)}.st-op.warn{color:var(--warn)}

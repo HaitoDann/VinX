@@ -3,6 +3,11 @@
 Versions au format MAJEUR.MINEUR.CORRECTIF. À chaque mise à jour : incrémenter
 `VX_VERSION` dans `assets/config.js` **et** les `?v=` dans `index.html` / `login.html`.
 
+## 1.8.0 — 11 déc. 2026
+
+- **Exporter l'état** (espace d'un projet) : tout le projet en JSON (fiche, tâches, idées/bugs, notes, versions, créneaux), à copier ou télécharger pour Claude Code. Le fichier contient les consignes pour Claude.
+- **Importer l'état** : colle la réponse de Claude (le texte autour du JSON est ignoré) ou choisis le fichier ; aperçu des ajouts / modifications / suppressions, puis application en un clic. Les éléments sont reconnus par leur id ; ceux absents du fichier sont supprimés.
+
 ## 1.7.0 — 10 déc. 2026
 
 Adapté au travail en focus profond (un projet par jour, retours par vagues).

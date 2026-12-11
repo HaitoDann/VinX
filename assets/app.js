@@ -611,6 +611,110 @@
     });
   }
 
+  // ---------- État du projet (JSON) : export → Claude Code → réimport synchronisé (v1.8) ----------
+  const ST_COLS = { tasks: 'tâches', items: 'idées / retours / bugs', notes: 'notes', releases: 'versions', events: 'créneaux' };
+  const ST_SKIP = ['productId', 'createdAt', 'updatedAt', 'updatedBy', 'logo', 'ghPush'];
+  const stClean = o => { const r = {}; Object.keys(o).forEach(k => { if (!ST_SKIP.includes(k) && o[k] !== '' && o[k] != null) r[k] = o[k]; }); return r; };
+  function projectState(p) {
+    const s = {
+      format: 'vinx-project-state', version: 1, exportedAt: new Date().toISOString(),
+      _instructions: [
+        'État complet du projet « ' + p.name + ' » exporté de VinX (outil de gestion de VinX Labs).',
+        'Corrige / mets à jour cet état puis renvoie le JSON COMPLET (même structure) dans un seul bloc ```json.',
+        'Règles : garde le champ "id" des éléments existants ; un nouvel élément = sans "id" ; un élément retiré du fichier sera SUPPRIMÉ à l\'import.',
+        'tasks.status : todo | doing | done · priority : basse | normale | haute · goal : "oui" si la tâche compte pour la ligne d\'arrivée.',
+        'items.kind : idea | feedback | bug · items.status : nouveau | retenu | en cours | fait | rejeté.',
+        'Dates en AAAA-MM-JJ, rappels (remind) en AAAA-MM-JJTHH:MM. project.resume = note de reprise { where, next }, project.blocker = ce qui bloque.'
+      ],
+      project: stClean(p)
+    };
+    Object.keys(ST_COLS).forEach(c => { s[c] = D[c].filter(x => x.productId === p.id).map(stClean); });
+    return s;
+  }
+  function exportStateModal(pid) {
+    const p = prod(pid); if (!p) return;
+    const json = JSON.stringify(projectState(p), null, 2);
+    const fname = 'vinx-etat-' + normS(p.name).replace(/[^a-z0-9]+/g, '-') + '-' + today() + '.json';
+    modal({
+      title: 'Exporter l\'état de ' + p.name, width: 720,
+      body: '<p class="dim" style="margin-top:0;font-size:13px">Envoie ce JSON à Claude Code (copie ou fichier) en lui disant ce qu\'il doit corriger. Il te renverra le JSON mis à jour : bouton <b>Importer l\'état</b> pour l\'appliquer.</p><textarea class="mono" style="width:100%;min-height:340px;font-size:12px" readonly>' + esc(json) + '</textarea>',
+      foot: '<button class="btn" data-dl>' + ic('download') + 'Télécharger .json</button><button class="btn primary" data-cp>Copier</button>',
+      onMount(m) {
+        m.querySelector('[data-cp]').onclick = () => (navigator.clipboard ? navigator.clipboard.writeText(json) : Promise.reject()).then(() => toast('État copié — colle-le dans Claude Code'), () => { m.querySelector('textarea').select(); toast('Sélectionné : Ctrl+C pour copier'); });
+        m.querySelector('[data-dl]').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' })); a.download = fname; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
+      }
+    });
+  }
+  function parseStateText(txt) {
+    const src = String(txt), a = src.indexOf('{'), b = src.lastIndexOf('}');
+    if (a < 0 || b < a) throw new Error('Aucun JSON trouvé');
+    const s = JSON.parse(src.slice(a, b + 1));
+    if (s.format !== 'vinx-project-state' || !s.project) throw new Error('Ce n\'est pas un état de projet VinX');
+    return s;
+  }
+  const stCanon = v => Array.isArray(v) ? '[' + v.map(stCanon).join(',') + ']' : v && typeof v === 'object' ? '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + stCanon(v[k])).join(',') + '}' : JSON.stringify(v);
+  const stSame = (a, b) => stCanon(stClean(a)) === stCanon(stClean(b));
+  function stateDiff(p, s) {
+    const plan = { project: null, ops: [] };
+    const np = Object.assign({}, s.project); delete np.id;
+    const merged = Object.assign({}, p, np);
+    if (!stSame(Object.assign({}, p, { id: '' }), Object.assign({}, merged, { id: '' }))) plan.project = merged;
+    Object.keys(ST_COLS).forEach(c => {
+      const cur = D[c].filter(x => x.productId === p.id), list = Array.isArray(s[c]) ? s[c] : null;
+      if (!list) return; // collection absente du fichier : on n'y touche pas
+      const seen = new Set();
+      list.forEach(x => {
+        const ex = x.id && cur.find(y => y.id === x.id);
+        if (ex) { seen.add(ex.id); const nd = Object.assign({}, ex, x, { productId: p.id }); if (c === 'tasks' && nd.status === 'done' && ex.status !== 'done') nd.doneAt = Date.now(); if (!stSame(ex, nd)) plan.ops.push({ op: 'mod', c, doc: nd, label: nd.title || nd.version }); }
+        else { const nd = Object.assign({}, x, { productId: p.id }); delete nd.id; plan.ops.push({ op: 'add', c, doc: nd, label: nd.title || nd.version }); }
+      });
+      cur.filter(y => !seen.has(y.id)).forEach(y => plan.ops.push({ op: 'del', c, doc: y, label: y.title || y.version }));
+    });
+    return plan;
+  }
+  function importStateModal(pid) {
+    const p = prod(pid); if (!p) return;
+    modal({
+      title: 'Importer l\'état de ' + p.name, width: 720,
+      body: '<p class="dim" style="margin-top:0;font-size:13px">Colle la réponse de Claude Code (le bloc JSON suffit, le texte autour est ignoré) ou choisis un fichier .json. Tu verras les changements avant de les appliquer.</p>' +
+        '<textarea id="stIn" class="mono" style="width:100%;min-height:200px;font-size:12px" placeholder="{ &quot;format&quot;: &quot;vinx-project-state&quot;, … }"></textarea>' +
+        '<label class="btn sm" style="margin-top:8px">' + ic('upload') + 'Choisir un fichier<input type="file" accept=".json,application/json,text/plain" id="stF" hidden></label><div id="stPrev" style="margin-top:14px"></div>',
+      foot: '<button class="btn" data-c>Annuler</button><button class="btn primary" data-ok disabled>Appliquer</button>',
+      onMount(m, close) {
+        m.querySelector('[data-c]').onclick = close;
+        let plan = null;
+        const ok = m.querySelector('[data-ok]'), prev = m.querySelector('#stPrev'), inp = m.querySelector('#stIn');
+        const analyse = () => {
+          plan = null; ok.disabled = true;
+          if (!inp.value.trim()) { prev.innerHTML = ''; return; }
+          try {
+            const s = parseStateText(inp.value);
+            if (s.project.name && normS(s.project.name) !== normS(p.name) && !confirm('Ce fichier concerne « ' + s.project.name + ' », pas « ' + p.name + ' ». L\'appliquer quand même ici ?')) { prev.innerHTML = ''; return; }
+            plan = stateDiff(p, s);
+            const n = { add: 0, mod: 0, del: 0 }; plan.ops.forEach(o => n[o.op]++);
+            const lab = { add: ['+', 'ok'], mod: ['~', 'info'], del: ['−', 'warn'] };
+            prev.innerHTML = (!plan.project && !plan.ops.length) ? '<div class="muted">Aucun changement : l\'état est identique.</div>' :
+              '<div class="sec-h"><h3>Changements</h3><span class="muted">' + n.add + ' ajout(s) · ' + n.mod + ' modification(s) · ' + n.del + ' suppression(s)</span></div><div class="list-card st-prev">' +
+              (plan.project ? '<div class="row"><span class="st-op info">~</span><div class="grow">Fiche du projet (statut, ligne d\'arrivée, note de reprise…)</div></div>' : '') +
+              plan.ops.map(o => '<div class="row"><span class="st-op ' + lab[o.op][1] + '">' + lab[o.op][0] + '</span><div class="grow">' + esc(o.label || '(sans titre)') + '</div><span class="muted" style="font-size:12px">' + ST_COLS[o.c] + '</span></div>').join('') + '</div>' +
+              (n.del ? '<p style="font-size:12.5px;color:var(--warn)">Les ' + n.del + ' élément(s) absents du fichier seront supprimés.</p>' : '');
+            ok.disabled = !plan.project && !plan.ops.length;
+          } catch (e) { prev.innerHTML = '<div style="color:var(--err);font-size:13px">' + esc(e.message) + '</div>'; }
+        };
+        inp.oninput = analyse;
+        m.querySelector('#stF').onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { inp.value = t; analyse(); }); };
+        ok.onclick = async () => {
+          if (!plan) return; ok.disabled = true; ok.textContent = 'Application…';
+          const done = await safe(async () => {
+            if (plan.project) await Store.save('products', plan.project);
+            for (const o of plan.ops) { if (o.op === 'del') await Store.remove(o.c, o.doc.id); else await Store.save(o.c, o.doc); }
+          }, 'État appliqué : ' + plan.ops.length + ' changement(s)' + (plan.project ? ' + fiche projet' : ''));
+          if (done) close(); else { ok.disabled = false; ok.textContent = 'Appliquer'; }
+        };
+      }
+    });
+  }
+
   // ---------- Rappels ----------
   const pad = n => String(n).padStart(2, '0');
   const toLocal = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
@@ -716,8 +820,10 @@
     const pt = D.tasks.filter(t => t.productId === id), pdone = pt.filter(t => t.status === 'done').length;
     $('#subtitle').innerHTML = '<span class="crumbs"><a href="#/products">Projets</a> / ' + esc(p.name) + '</span> ' + tag(p.status) + (p.version ? ' <span class="vx-ver">v' + esc(p.version) + '</span>' : '') + (pt.length ? ' <span class="mini-prog" title="' + pdone + '/' + pt.length + ' tâches faites"><span class="bar"><i style="width:' + Math.round(pdone / pt.length * 100) + '%"></i></span>' + Math.round(pdone / pt.length * 100) + '%</span>' : '');
     const W = Auth.canWrite('products');
-    $('#actions').innerHTML = (W ? '<button class="btn" id="imP">' + ic('upload') + 'Importer CSV</button><button class="btn" id="editP">Modifier le projet</button>' : '');
+    $('#actions').innerHTML = '<button class="btn" id="stEx" title="Exporter l\'état complet (JSON) pour Claude Code">' + ic('download') + 'Exporter l\'état</button>' + (W ? '<button class="btn" id="stIm" title="Réimporter l\'état corrigé par Claude Code">' + ic('upload') + 'Importer l\'état</button><button class="btn" id="imP">' + ic('upload') + 'Importer CSV</button><button class="btn" id="editP">Modifier le projet</button>' : '');
     const imP = $('#imP'); if (imP) imP.onclick = () => importCSVModal(id);
+    $('#stEx').onclick = () => exportStateModal(id);
+    const stIm = $('#stIm'); if (stIm) stIm.onclick = () => importStateModal(id);
     const ep = $('#editP'); if (ep) ep.onclick = () => editModal({ col: 'products', title: p.name, fields: PROD_F, doc: p, required: 'name' });
     const cnt = {
       tasks: D.tasks.filter(t => t.productId === id && t.status !== 'done').length,
